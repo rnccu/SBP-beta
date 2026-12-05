@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  政大品牌 token（依《國立政治大學品牌識別手冊》2025.08 v4）
+  P26 標準色：政大藍 #23417D／白 #FFFFFF／暖灰 #D0CAC2／政大紅 #BE3C32／黑 #000000
+  P33 無襯線字體群：Noto Sans TC ＋ Outfit；P32 襯線字體群：源流明體 ＋ Crimson Text
+  源流明體沒有網頁字型服務，依手冊「選用風格相近的明體」改用 Noto Serif TC。
+  所有元件只引用下面的變數，頁面不寫死色碼。
+*/
+:root {
+  --nccu-blue: #23417d;
+  --nccu-red: #be3c32;
+  --nccu-warm: #d0cac2;
+  --nccu-black: #000;
+  --nccu-white: #fff;
+
+  --background: var(--nccu-white);
+  --foreground: var(--nccu-black);
+  --card: var(--nccu-white);
+  --card-foreground: var(--nccu-black);
+  --popover: var(--nccu-white);
+  --popover-foreground: var(--nccu-black);
+
+  --primary: var(--nccu-blue);
+  --primary-foreground: var(--nccu-white);
+  /* 藍色用作文字時的色值；深色模式會換成淺藍 */
+  --brand-ink: var(--nccu-blue);
+
+  --secondary: color-mix(in srgb, var(--nccu-warm) 22%, var(--nccu-white));
+  --secondary-foreground: var(--nccu-black);
+  --muted: color-mix(in srgb, var(--nccu-warm) 22%, var(--nccu-white));
+  /* 黑 55% 疊暖灰：對白底 6.8:1、對淺暖灰底 6.1:1 */
+  --muted-foreground: #5e5b57;
+  --accent: color-mix(in srgb, var(--nccu-warm) 30%, var(--nccu-white));
+  --accent-foreground: var(--nccu-black);
+
+  /* 政大紅只用在「現在」：即將發車、下一班 */
+  --destructive: var(--nccu-red);
+  --destructive-foreground: var(--nccu-red);
+  --now: var(--nccu-red);
+  --now-ink: var(--nccu-red);
+  --info: var(--nccu-blue);
+  --info-foreground: var(--nccu-blue);
+  --success: var(--nccu-blue);
+  --success-foreground: var(--nccu-blue);
+  --warning: var(--nccu-red);
+  --warning-foreground: var(--nccu-red);
+
+  --border: var(--nccu-warm);
+  --input: color-mix(in srgb, var(--nccu-black) 22%, var(--nccu-warm));
+  --ring: var(--nccu-blue);
+  --rule-strong: var(--nccu-black);
+
+  --radius: 0.5rem;
+
+  --font-sans: "Outfit", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-serif: "Crimson Text", "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --font-mono: "Outfit", ui-monospace, monospace;
+}
+
+.dark {
+  /* 手冊 D／E 反白模式：深藍底白字。底色是政大藍 22% 混黑 */
+  --background: #080e1c;
+  --foreground: var(--nccu-white);
+  --card: #0d1930;
+  --card-foreground: var(--nccu-white);
+  --popover: #0d1930;
+  --popover-foreground: var(--nccu-white);
+
+  --primary: var(--nccu-blue);
+  --primary-foreground: var(--nccu-white);
+  --brand-ink: #b2bcd2;
+
+  --secondary: #0d1930;
+  --secondary-foreground: var(--nccu-white);
+  --muted: #0d1930;
+  --muted-foreground: #a1a3a9;
+  --accent: #13213d;
+  --accent-foreground: var(--nccu-white);
+
+  --destructive: var(--nccu-red);
+  --destructive-foreground: #d0736b;
+  --now: var(--nccu-red);
+  --now-ink: #d0736b;
+  --info: #b2bcd2;
+  --info-foreground: #b2bcd2;
+  --success: #b2bcd2;
+  --success-foreground: #b2bcd2;
+  --warning: #d0736b;
+  --warning-foreground: #d0736b;
+
+  --border: color-mix(in srgb, var(--nccu-white) 14%, #080e1c);
+  --input: color-mix(in srgb, var(--nccu-white) 24%, #080e1c);
+  --ring: #b2bcd2;
+  --rule-strong: color-mix(in srgb, var(--nccu-white) 70%, #080e1c);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-ink: var(--brand-ink);
+  --color-now: var(--now);
+  --color-now-ink: var(--now-ink);
+  --color-rule-strong: var(--rule-strong);
+  --color-nccu-blue: var(--nccu-blue);
+  --color-nccu-red: var(--nccu-red);
+  --color-nccu-warm: var(--nccu-warm);
+
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-heading: var(--font-serif);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* 字級階層：rem，用於標題、路線、時間 */
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.05;
+  --text-time: 3rem;
+  --text-time--line-height: 1;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 16px;
+    line-height: 1.6;
+    /* 中文標點擠壓，避免「，」「。」吃掉半格 */
+    font-feature-settings: "palt" 0;
+    text-spacing-trim: trim-start;
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
