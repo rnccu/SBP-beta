@@ -416,18 +416,10 @@ export default function App() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-[640px] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-      <header>
-        <div className="flex items-center gap-3 px-5 py-4">
-          <img src={logoLight} alt="" className="h-12 w-auto dark:hidden" />
-          <img src={logoDark} alt="" className="hidden h-12 w-auto dark:block" />
-          <span className="grid leading-tight">
-            <span className="text-[17px] font-bold">政大學生會</span>
-            <span className="font-sans text-[13px] font-medium text-muted-foreground">NCCUSA</span>
-          </span>
-        </div>
+      <header className="pt-4">
         <SectionLabel
-          zh="校園公車"
-          en="Campus Shuttle"
+          zh="政大校園公車"
+          en="NCCU Shuttle"
           aside={
             <>
               <Nw>{isWeekend ? "假日" : "平日"}</Nw>{" "}
@@ -540,9 +532,14 @@ export default function App() {
         </AccordionItem>
       </Accordion>
 
-      <footer className="grid gap-1 px-5 pb-10 pt-8 text-[13px] text-muted-foreground">
-        <span className="font-medium text-foreground">政大學生會 NCCUSA</span>
-        <span>© {new Date().getFullYear()} 政大學生會</span>
+      <footer className="flex items-center gap-3 px-5 pb-10 pt-8">
+        <img src={logoLight} alt="" className="h-12 w-auto dark:hidden" />
+        <img src={logoDark} alt="" className="hidden h-12 w-auto dark:block" />
+        <span className="grid leading-tight">
+          <span className="text-[15px] font-bold">政大學生會</span>
+          <span className="font-sans text-[13px] font-medium text-muted-foreground">NCCUSA</span>
+          <span className="mt-1 text-[13px] text-muted-foreground">© {new Date().getFullYear()} 政大學生會</span>
+        </span>
       </footer>
     </div>
   );

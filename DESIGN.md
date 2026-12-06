@@ -54,7 +54,6 @@ Accordion（路線列、班次資訊、乘車資訊）、Tabs（平日／假日�
 
 ## 標誌
 
-- 頁首左上放政大學生會標誌（`src/assets/nccusa-logo-*.png`），旁邊標「政大學生會／NCCUSA」，高 48px。
+- 頁尾放政大學生會標誌（`src/assets/nccusa-logo-*.png`），旁邊標「政大學生會／NCCUSA」，高 48px。頁首只留「政大校園公車 NCCU Shuttle」標籤列與站名。
 - 淺色模式用黑字版；深色模式用白字版，NCCU 的 O 保留原本的浪花圖。
-- 頁尾以「政大學生會 NCCUSA」為發布單位。
 - 不使用政大校徽與校名標準字。
