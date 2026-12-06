@@ -39,8 +39,10 @@ export function Nw({ children }: { children: ReactNode }) {
 export function SectionLabel({ zh, en, aside, className }: { zh: string; en: string; aside?: ReactNode; className?: string }) {
   return (
     <div className={cn("mx-5 flex items-baseline gap-2 border-b border-rule-strong pb-2 text-[13px] leading-5", className)}>
-      <span className="font-medium">{zh}</span>
-      <span className="text-muted-foreground">{en}</span>
+      <h2 className="flex items-baseline gap-2 font-normal">
+        <span className="font-medium">{zh}</span>
+        <span lang="en" className="text-muted-foreground">{en}</span>
+      </h2>
       {aside && <span className="ms-auto text-muted-foreground">{aside}</span>}
     </div>
   );
@@ -149,6 +151,7 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
                 headIsWord ? "text-base font-medium" : "font-sans text-[1.625rem] font-semibold leading-none",
               )}
             >
+              {!headIsWord && <span className="sr-only">下一班 </span>}
               {headTime}
             </span>
           )}
@@ -163,6 +166,7 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
           </div>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
             <span
+              aria-hidden={c.isClosed || route.isDemand ? true : undefined}
               className={cn(
                 "whitespace-nowrap tnum leading-none",
                 route.isDemand ? "text-[2.25rem] font-bold" : "font-sans text-time font-semibold",
@@ -182,16 +186,18 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
         </div>
 
         <div>
-          <div className={cn("mb-2 border-b pb-1 text-[13px]", sub, soon ? "border-white/30" : "border-border")}>
+          <div id={`stops-${route.id}`} className={cn("mb-2 border-b pb-1 text-[13px]", sub, soon ? "border-white/30" : "border-border")}>
             停靠站
           </div>
           <ol
+            role="list"
+            aria-labelledby={`stops-${route.id}`}
             className="grid grid-flow-col grid-cols-2 gap-x-4 gap-y-1 text-sm leading-6"
             style={{ gridTemplateRows: `repeat(${Math.ceil(route.stops.length / 2)}, auto)` }}
           >
             {route.stops.map((s, i) => (
               <li key={i} className="flex items-baseline gap-2 whitespace-nowrap">
-                <span className={cn("w-4 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
+                <span aria-hidden="true" className={cn("w-4 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
                 {s}
               </li>
             ))}
@@ -207,46 +213,50 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
 export function Timetable({ times, now, live }: { times: string[]; now: number; live: boolean }) {
   const next = live ? times.find((t) => toMins(t) + 3 >= now) : undefined;
   return (
-    <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-1">
+    <ul role="list" className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-1">
       {times.map((t) => {
         const past = live && toMins(t) + 3 < now;
         return (
-          <span
+          <li
             key={t}
-            aria-label={t === next ? `下一班 ${t}` : undefined}
             className={cn(
               "rounded-sm py-2 text-center font-sans text-[15px] tnum",
               t === next ? "bg-now font-semibold text-white" : past ? "text-muted-foreground/70" : "bg-muted",
             )}
           >
+            {t === next && <span className="sr-only">下一班 </span>}
             {t}
-          </span>
+            {past && <span className="sr-only">，已過</span>}
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
 function Peaks({ peaks, now, live }: { peaks: string[]; now: number; live: boolean }) {
   return (
-    <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-1">
+    <ul role="list" className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-1">
       {peaks.map((p) => {
         const [a, b] = p.split("–").map(toMins);
         const cur = live && now >= a && now <= b;
         const past = live && now > b;
         return (
-          <span
+          <li
             key={p}
             className={cn(
               "rounded-sm py-2 text-center font-sans text-[15px] tnum",
               cur ? "bg-now font-semibold text-white" : past ? "text-muted-foreground/70" : "bg-muted",
             )}
           >
-            {p}
-          </span>
+            {cur && <span className="sr-only">目前尖峰 </span>}
+            <span aria-hidden="true">{p}</span>
+            <span className="sr-only">{p.replace("–", " 至 ")}</span>
+            {past && <span className="sr-only">，已過</span>}
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
@@ -262,37 +272,40 @@ export function Row({ k, full, children }: { k: string; full?: boolean; children
 function InfoRow({ r, now, live }: { r: Info; now: number; live: boolean }) {
   return (
     <AccordionItem value={r.id} className="border-border">
-      <AccordionTrigger className="items-center gap-3 rounded-none px-5 py-4 text-base focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:translate-y-0">
+      <AccordionTrigger level={4} className="items-center gap-3 rounded-none px-5 py-4 text-base focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:translate-y-0">
         <RouteNo no={r.no} tone="solid" />
         <span className="grid min-w-0 flex-1 leading-snug">
           <span className="text-sm text-muted-foreground">{r.name}</span>
           <span className="text-lg font-bold">
-            <Nw>{r.ends[0]} –</Nw> <Nw>{r.ends[1]}</Nw>
+            <Nw>{r.ends[0]} <span aria-hidden="true">–</span><span className="sr-only">到</span></Nw> <Nw>{r.ends[1]}</Nw>
           </span>
         </span>
-        <span className="whitespace-nowrap font-sans text-sm font-medium tnum" aria-label={`${r.hours[0]} 至 ${r.hours[1]}`}>
-          {r.hours[0]}–{r.hours[1]}
+        <span className="whitespace-nowrap font-sans text-sm font-medium tnum">
+          <span aria-hidden="true">{r.hours[0]}–{r.hours[1]}</span>
+          <span className="sr-only">{r.hours[0]} 至 {r.hours[1]}</span>
         </span>
       </AccordionTrigger>
       <AccordionPanel className="px-5 pb-5 text-base text-foreground">
         <dl>
           <Row k="服務時間">
-            <Nw>{r.days}</Nw> <Nw>{r.hours[0]}–{r.hours[1]}</Nw>
+            <Nw>{r.days}</Nw> <Nw><span aria-hidden="true">{r.hours[0]}–{r.hours[1]}</span><span className="sr-only">{r.hours[0]} 至 {r.hours[1]}</span></Nw>
           </Row>
           <Row k="行駛路線" full>
             <div className="grid gap-2">
               {r.path.map(([tag, stops]) => (
-                <div key={tag} className="flex flex-wrap items-baseline gap-y-1">
+                <p key={tag} className="flex flex-wrap items-baseline gap-y-1">
                   <Badge variant="outline" className="me-2 rounded-sm border-current bg-transparent text-brand-ink dark:bg-transparent">
                     {tag}
                   </Badge>
                   {stops.map((s, i) => (
                     <span key={i} className="whitespace-nowrap">
                       {i > 0 && <span className="mx-2 text-[0.8em] text-muted-foreground" aria-hidden="true">→</span>}
+                      {i > 0 && <span className="sr-only">、</span>}
                       <span className={cn(s === r.turn && "font-bold text-brand-ink")}>{s}</span>
+                      {s === r.turn && <span className="sr-only">（折返站）</span>}
                     </span>
                   ))}
-                </div>
+                </p>
               ))}
             </div>
           </Row>
@@ -322,7 +335,7 @@ function InfoRow({ r, now, live }: { r: Info; now: number; live: boolean }) {
               </>
             )}
             {live && (
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <div aria-hidden="true" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-2">
                   <i className="inline-block size-2.5 rounded-[2px] bg-now" />
                   {r.peaks ? "目前尖峰時段" : "下一班"}
@@ -418,15 +431,15 @@ export default function App() {
   };
 
   return (
-    <div className="mx-auto min-h-dvh max-w-[640px] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+    <div className="mx-auto min-h-dvh max-w-[640px] select-none pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <header className="mx-5 mb-2 pt-5">
         <div className="flex items-baseline gap-3 pb-3">
           <h1 className="whitespace-nowrap font-serif text-[clamp(1.375rem,6.4vw,1.75rem)] font-bold leading-none text-brand-ink dark:text-foreground">
             NCCU Shuttle
           </h1>
-          <span className="ms-auto whitespace-nowrap text-[clamp(13px,3.8vw,15px)] font-medium text-muted-foreground">
+          <p role="status" className="ms-auto whitespace-nowrap text-[clamp(13px,3.8vw,15px)] font-medium text-muted-foreground">
             {isWeekend ? "假日" : "平日"} {running.length ? `${running.join("、")} 路營運中` : "今日全線已收班"}
-          </span>
+          </p>
         </div>
         {override.on && (
           <p className="pt-2 text-end text-sm text-muted-foreground">
@@ -459,7 +472,6 @@ export default function App() {
             <RouteRow key={r.id} route={r} c={c} open={openIds.includes(r.id)} now={now} />
           ))}
         </Accordion>
-      </main>
 
       <Accordion multiple value={sectOpen} onValueChange={(v) => setSectOpen(v as string[])} className="mt-10">
         <SectionLabel zh="班表與規定" en="Timetable & Rules" className="mb-3" />
@@ -470,7 +482,7 @@ export default function App() {
               <span className="text-sm font-normal text-muted-foreground">{mode === "weekend" ? HOLI : "星期一至五上課日"}</span>
             </span>
           </AccordionTrigger>
-          <AccordionPanel className="pb-6 text-base text-foreground">
+          <AccordionPanel className="select-text pb-6 text-base text-foreground">
             <div className="px-5 pb-4">
               <Tabs value={mode} onValueChange={(v) => setInfoMode(v as Mode)}>
                 <TabsList className="w-full" size="lg">
@@ -499,7 +511,7 @@ export default function App() {
               <p className="text-[13px] text-muted-foreground">
                 資料來源：
                 <a className="text-brand-ink underline underline-offset-4" href={SOURCE_URL} target="_blank" rel="noopener">
-                  總務處公告（115-1）
+                  總務處公告（115-1）<span className="sr-only">（另開新視窗）</span>
                 </a>
               </p>
             </div>
@@ -513,7 +525,7 @@ export default function App() {
               <span className="text-sm font-normal text-muted-foreground">收費、停駛、無障礙公車、聯絡電話</span>
             </span>
           </AccordionTrigger>
-          <AccordionPanel className="px-5 pb-6 text-base text-foreground">
+          <AccordionPanel className="select-text px-5 pb-6 text-base text-foreground">
             <dl>
               {RIDE.map((r) => (
                 <Row key={r.k} k={r.k}>
@@ -525,13 +537,14 @@ export default function App() {
           </AccordionPanel>
         </AccordionItem>
       </Accordion>
+      </main>
 
       <footer className="flex items-center gap-3 px-5 pb-10 pt-10">
         <img src={logoLight} alt="" className="h-12 w-auto dark:hidden" />
         <img src={logoDark} alt="" className="hidden h-12 w-auto dark:block" />
         <span className="grid leading-tight">
           <span className="text-[15px] font-bold">政大學生會</span>
-          <span className="font-sans text-[13px] font-medium text-muted-foreground">NCCUSA</span>
+          <span lang="en" className="font-sans text-[13px] font-medium text-muted-foreground">NCCUSA</span>
           <span className="mt-1 text-[13px] text-muted-foreground">© {new Date().getFullYear()} 政大學生會</span>
         </span>
       </footer>
