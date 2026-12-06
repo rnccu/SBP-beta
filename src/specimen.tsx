@@ -61,7 +61,7 @@ function Specimen() {
   const sampleNow = 17 * 60 + 47;
 
   return (
-    <div className="mx-auto grid max-w-[880px] gap-14 pb-20 pt-4">
+    <div className="mx-auto grid max-w-[880px] gap-10 pb-10 pt-4">
       <header>
         <SectionLabel zh="品牌範本" en="Style Guide" aside="依政大品牌識別手冊 2025.08 v4" />
         <div className="flex flex-wrap items-end justify-between gap-4 px-5 pt-5">
@@ -98,7 +98,7 @@ function Specimen() {
         </div>
         <dl className="mt-6">
           {DERIVED.map((d) => (
-            <div key={d.name} className="grid grid-cols-[6em_minmax(0,1fr)] gap-x-3 border-t border-border py-2.5 text-sm sm:grid-cols-[6em_16em_minmax(0,1fr)]">
+            <div key={d.name} className="grid grid-cols-[6em_minmax(0,1fr)] gap-x-3 border-t border-border py-3 text-sm sm:grid-cols-[6em_16em_minmax(0,1fr)]">
               <dt className="font-medium">{d.name}</dt>
               <dd className="font-sans tnum">{d.value}</dd>
               <dd className="col-start-2 text-muted-foreground sm:col-start-3">{d.use}</dd>
@@ -174,7 +174,7 @@ function Specimen() {
                 ["6", "rounded-md", "路線編號、按鈕"],
                 ["8", "rounded-lg", "測試面板外框"],
               ].map(([n, cls, use]) => (
-                <div key={n} className="grid justify-items-center gap-1.5 text-center text-xs">
+                <div key={n} className="grid justify-items-center gap-2 text-center text-xs">
                   <span className={cn("size-14 border-2 border-primary", cls)} />
                   <span className="font-sans tnum">{n}px</span>
                   <span className="max-w-[6em] text-muted-foreground">{use}</span>
@@ -221,7 +221,7 @@ function Specimen() {
             <div className="text-[13px] text-muted-foreground">路線編號與隊伍標籤</div>
             <div className="flex flex-wrap items-center gap-3">
               <RouteNo no="2" tone="solid" />
-              <span className="rounded-md bg-primary p-1.5"><RouteNo no="2" tone="reverse" /></span>
+              <span className="rounded-md bg-primary p-2"><RouteNo no="2" tone="reverse" /></span>
               <span className="text-muted-foreground"><RouteNo no="1" tone="closed" /></span>
               <Badge variant="outline" size="lg" className="rounded-sm border-current bg-transparent px-2 text-brand-ink">右側隊伍</Badge>
             </div>

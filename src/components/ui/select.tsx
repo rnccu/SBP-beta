@@ -24,7 +24,7 @@ export const selectTriggerVariants = cva(
       size: {
         default: "",
         lg: "min-h-10 sm:min-h-9",
-        sm: "min-h-8 gap-1.5 px-[calc(--spacing(2.5)-1px)] sm:min-h-7",
+        sm: "min-h-8 gap-2 px-[calc(--spacing(2)-1px)] sm:min-h-7",
       },
     },
   },
@@ -247,7 +247,7 @@ export function SelectGroupLabel(
 ): React.ReactElement {
   return (
     <SelectPrimitive.GroupLabel
-      className="px-2 py-1.5 font-medium text-muted-foreground text-xs"
+      className="px-2 py-2 font-medium text-muted-foreground text-xs"
       data-slot="select-group-label"
       {...props}
     />

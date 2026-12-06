@@ -35,7 +35,7 @@ export function Nw({ children }: { children: ReactNode }) {
 /** 品牌手冊的標籤列：中文＋英文小標，下面一條細線 */
 export function SectionLabel({ zh, en, aside }: { zh: string; en: string; aside?: ReactNode }) {
   return (
-    <div className="mx-5 flex items-baseline gap-2 border-b border-rule-strong pb-1.5 text-[13px] leading-5">
+    <div className="mx-5 flex items-baseline gap-2 border-b border-rule-strong pb-2 text-[13px] leading-5">
       <span className="font-medium">{zh}</span>
       <span className="text-muted-foreground">{en}</span>
       {aside && <span className="ms-auto text-muted-foreground">{aside}</span>}
@@ -119,7 +119,7 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
     >
       <AccordionTrigger
         className={cn(
-          "items-center gap-3.5 rounded-none px-5 py-4 text-base focus-visible:ring-inset",
+          "items-center gap-3 rounded-none px-5 py-4 text-base focus-visible:ring-inset",
           "[&>[data-slot=accordion-indicator]]:translate-y-0",
         )}
       >
@@ -179,7 +179,7 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
         </div>
 
         <div>
-          <div className={cn("mb-1.5 border-b pb-1 text-[13px]", sub, soon ? "border-white/30" : "border-border")}>
+          <div className={cn("mb-2 border-b pb-1 text-[13px]", sub, soon ? "border-white/30" : "border-border")}>
             停靠站
           </div>
           <ol
@@ -212,7 +212,7 @@ export function Timetable({ times, now, live }: { times: string[]; now: number; 
             key={t}
             aria-label={t === next ? `下一班 ${t}` : undefined}
             className={cn(
-              "rounded-sm py-1.5 text-center font-sans text-[15px] tnum",
+              "rounded-sm py-2 text-center font-sans text-[15px] tnum",
               t === next ? "bg-now font-semibold text-white" : past ? "text-muted-foreground/70" : "bg-muted",
             )}
           >
@@ -235,7 +235,7 @@ function Peaks({ peaks, now, live }: { peaks: string[]; now: number; live: boole
           <span
             key={p}
             className={cn(
-              "rounded-sm py-1.5 text-center font-sans text-[15px] tnum",
+              "rounded-sm py-2 text-center font-sans text-[15px] tnum",
               cur ? "bg-now font-semibold text-white" : past ? "text-muted-foreground/70" : "bg-muted",
             )}
           >
@@ -249,8 +249,8 @@ function Peaks({ peaks, now, live }: { peaks: string[]; now: number; live: boole
 
 export function Row({ k, full, children }: { k: string; full?: boolean; children: ReactNode }) {
   return (
-    <div className={cn("grid gap-x-3 gap-y-1.5 border-t border-border py-3", full ? "grid-cols-1" : "grid-cols-[5em_minmax(0,1fr)]")}>
-      <dt className="pt-px text-[13px] font-medium text-muted-foreground">{k}</dt>
+    <div className={cn("grid gap-x-3 gap-y-2 border-t border-border py-3", full ? "grid-cols-1" : "grid-cols-[5em_minmax(0,1fr)]")}>
+      <dt className="text-[13px] font-medium text-muted-foreground">{k}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
   );
@@ -259,7 +259,7 @@ export function Row({ k, full, children }: { k: string; full?: boolean; children
 function InfoRow({ r, now, live }: { r: Info; now: number; live: boolean }) {
   return (
     <AccordionItem value={r.id} className="border-border">
-      <AccordionTrigger className="items-center gap-3.5 rounded-none px-5 py-4 text-base focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:translate-y-0">
+      <AccordionTrigger className="items-center gap-3 rounded-none px-5 py-4 text-base focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:translate-y-0">
         <RouteNo no={r.no} tone="solid" />
         <span className="grid min-w-0 flex-1 leading-snug">
           <span className="text-sm text-muted-foreground">{r.name}</span>
@@ -280,12 +280,12 @@ function InfoRow({ r, now, live }: { r: Info; now: number; live: boolean }) {
             <div className="grid gap-2">
               {r.path.map(([tag, stops]) => (
                 <div key={tag} className="flex flex-wrap items-baseline gap-y-1">
-                  <Badge variant="outline" className="me-2.5 rounded-sm border-current bg-transparent text-brand-ink dark:bg-transparent">
+                  <Badge variant="outline" className="me-2 rounded-sm border-current bg-transparent text-brand-ink dark:bg-transparent">
                     {tag}
                   </Badge>
                   {stops.map((s, i) => (
                     <span key={i} className="whitespace-nowrap">
-                      {i > 0 && <span className="mx-1.5 text-[0.8em] text-muted-foreground" aria-hidden="true">→</span>}
+                      {i > 0 && <span className="mx-2 text-[0.8em] text-muted-foreground" aria-hidden="true">→</span>}
                       <span className={cn(s === r.turn && "font-bold text-brand-ink")}>{s}</span>
                     </span>
                   ))}
@@ -308,7 +308,7 @@ function InfoRow({ r, now, live }: { r: Info; now: number; live: boolean }) {
               <>
                 <Timetable times={timesOf(r.timesFrom!)} now={now} live={live} />
                 {r.freqNote && (
-                  <div className="mt-2 grid gap-0.5 text-sm">
+                  <div className="mt-2 grid gap-1 text-sm">
                     {r.freqNote.map((f) => (
                       <span key={f}>
                         <Phr text={f} />
@@ -320,7 +320,7 @@ function InfoRow({ r, now, live }: { r: Info; now: number; live: boolean }) {
             )}
             {live && (
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
                   <i className="inline-block size-2.5 rounded-[2px] bg-now" />
                   {r.peaks ? "目前尖峰時段" : "下一班"}
                 </span>
@@ -329,7 +329,7 @@ function InfoRow({ r, now, live }: { r: Info; now: number; live: boolean }) {
             )}
           </Row>
           <Row k="搭乘提醒">
-            <strong className="block border-s-2 border-brand-ink ps-2.5 font-bold">不可坐過折返站。</strong>
+            <strong className="block border-s-2 border-brand-ink ps-3 font-bold">不可坐過折返站。</strong>
           </Row>
           {r.note && (
             <Row k="說明">
@@ -358,7 +358,7 @@ const RIDE: { k: string; key?: boolean; body: ReactNode }[] = [
   {
     k: "停駛",
     body: (
-      <ul className="grid list-none gap-1.5">
+      <ul className="grid list-none gap-2">
         <li><Phr text="天然災害（如颱風）地方政府宣布停班時，校園接駁公車停止行駛。" /></li>
         <li><Phr text="農曆春節假期暫停服務；寒暑假另行公告。" /></li>
       </ul>
@@ -370,7 +370,7 @@ const RIDE: { k: string; key?: boolean; body: ReactNode }[] = [
   {
     k: "聯絡電話",
     body: (
-      <ul className="grid list-none gap-1.5">
+      <ul className="grid list-none gap-2">
         <li><Nw>校內服務電話：</Nw><a className="whitespace-nowrap text-brand-ink underline underline-offset-4" href="tel:+886229393091,62108">29393091 分機 62108</a></li>
         <li><Nw>欣欣客運客服專線：</Nw><a className="whitespace-nowrap text-brand-ink underline underline-offset-4" href="tel:+886223699696,245">23699696 轉 245</a></li>
       </ul>
@@ -434,7 +434,7 @@ export default function App() {
             校車在哪裡
           </h1>
           {override.on && (
-            <span className="pb-1.5 text-end text-sm text-muted-foreground">
+            <span className="pb-2 text-end text-sm text-muted-foreground">
               測試時間
               <span className="block font-sans text-2xl font-semibold leading-none text-foreground tnum">{fmt(now)}</span>
             </span>
@@ -523,7 +523,7 @@ export default function App() {
             <dl>
               {RIDE.map((r) => (
                 <Row key={r.k} k={r.k}>
-                  {r.key ? <div className="border-s-2 border-brand-ink ps-2.5">{r.body}</div> : r.body}
+                  {r.key ? <div className="border-s-2 border-brand-ink ps-3">{r.body}</div> : r.body}
                 </Row>
               ))}
             </dl>
