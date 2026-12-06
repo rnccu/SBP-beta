@@ -427,7 +427,7 @@ export default function App() {
             </>
           }
         />
-        <div className="flex items-end justify-between gap-4 px-5 pb-7 pt-5">
+        <div className="flex items-end justify-between gap-4 px-5 pb-8 pt-5">
           <h1 className="font-serif text-display font-black tracking-[0.02em] text-brand-ink dark:text-foreground">
             恩嘻嘻優
             <br />
@@ -532,7 +532,7 @@ export default function App() {
         </AccordionItem>
       </Accordion>
 
-      <footer className="flex items-center gap-3 px-5 pb-10 pt-8">
+      <footer className="flex items-center gap-3 px-5 pb-10 pt-10">
         <img src={logoLight} alt="" className="h-12 w-auto dark:hidden" />
         <img src={logoDark} alt="" className="hidden h-12 w-auto dark:block" />
         <span className="grid leading-tight">
