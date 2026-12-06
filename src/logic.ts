@@ -63,6 +63,12 @@ export function statusOf(route: Route, c: Computed) {
 export const timesOf = (id: string) =>
   [...BUS_DATA.weekday, ...BUS_DATA.weekend].find((r) => r.id === id)?.times ?? [];
 
-/** 只在標點或時間後面斷行，站名與詞組不拆開 */
-export const phrases = (text: string) =>
-  text.split(/(?<=[，、。：；）])|(?=（)|(?<=\d:\d\d\s)/).filter(Boolean);
+// 不該從中間斷開的詞
+const WORDS = ["教職員工", "退休人員", "校友", "行政院人事行政總處", "公車動態系統", "欣欣客運", "總務處", "折返站", "無障礙公車", "各班車", "停班", "公告"];
+const STOPS = [...new Set(Object.values(BUS_DATA).flat().flatMap((r) => r.stops))].sort((a, b) => b.length - a.length);
+
+/** 時間、時段、站名、「2 路」「5 分鐘」這類詞組不拆行，其餘交給瀏覽器的中文斷行 */
+export const TOKEN = new RegExp(
+  `(\\d{1,2}:\\d\\d(?:–\\d{1,2}:\\d\\d)?|\\d+\\s?(?:分鐘|路|元|班)|[A-Z]{3}-\\d{4}|${[...STOPS, ...WORDS].join("|")})`,
+);
+export const tokens = (text: string) => text.split(TOKEN).filter(Boolean);

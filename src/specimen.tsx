@@ -31,7 +31,7 @@ const DERIVED = [
 ];
 
 const SCALE = [
-  { tag: "標題", spec: "Noto Serif TC 900 · 44 / 1.05", el: <span className="font-serif text-display font-black text-brand-ink">校車在哪裡</span> },
+  { tag: "標題", spec: "Crimson Text 700 ＋ Noto Serif TC 900 · 44 / 1.05；NCCU 放大 1.15 倍", el: <span className="font-serif text-display font-black text-brand-ink"><span className="text-[1.15em]">NCCU</span><br />校車在哪裡</span> },
   { tag: "區塊標題", spec: "Noto Serif TC 700 · 24 / 1.25", el: <span className="font-serif text-2xl font-bold text-brand-ink">班次資訊</span> },
   { tag: "發車時刻", spec: "Outfit 600 · 48 / 1 · tnum", el: <span className="font-sans text-time font-semibold tnum">17:50</span> },
   { tag: "目的地", spec: "Noto Sans TC 700 · 18 / 1.4", el: <span className="text-lg font-bold">往 六期運動場</span> },
@@ -66,7 +66,7 @@ function Specimen() {
         <SectionLabel zh="品牌範本" en="Style Guide" aside="依政大品牌識別手冊 2025.08 v4" />
         <div className="flex flex-wrap items-end justify-between gap-4 px-5 pt-5">
           <h1 className="font-serif text-display font-black text-brand-ink dark:text-foreground">
-            恩嘻嘻優校車在哪裡
+            <span className="text-[1.15em]">NCCU</span> 校車在哪裡
           </h1>
           <Button variant="outline" onClick={toggle}>
             {dark ? "看淺色模式" : "看深色模式"}
@@ -80,7 +80,7 @@ function Specimen() {
       <Block zh="調色盤" en="Color">
         <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
           {COLORS.map((c) => (
-            <div key={c.hex} className="grid gap-2">
+            <div key={c.hex} className="grid content-start gap-2">
               <div
                 className="flex h-24 items-end rounded-lg border border-border p-3 font-sans text-sm"
                 style={{ background: c.hex, color: c.fg }}
@@ -168,7 +168,7 @@ function Specimen() {
             <p className="mt-1 text-sm text-muted-foreground">頁面左右留白 20；列內間距 16；區塊之間 40。</p>
           </div>
           <div className="grid content-start gap-4">
-            <div className="flex items-end gap-4">
+            <div className="flex items-start gap-4">
               {[
                 ["4", "rounded-sm", "狀態標籤、時刻格"],
                 ["6", "rounded-md", "路線編號、按鈕"],
@@ -177,7 +177,14 @@ function Specimen() {
                 <div key={n} className="grid justify-items-center gap-2 text-center text-xs">
                   <span className={cn("size-14 border-2 border-primary", cls)} />
                   <span className="font-sans tnum">{n}px</span>
-                  <span className="max-w-[6em] text-muted-foreground">{use}</span>
+                  <span className="max-w-[7em] text-muted-foreground">
+                    {use.split("、").map((u, i, all) => (
+                      <span key={u} className="whitespace-nowrap">
+                        {u}
+                        {i < all.length - 1 ? "、" : ""}
+                      </span>
+                    ))}
+                  </span>
                 </div>
               ))}
             </div>
@@ -235,9 +242,9 @@ function Specimen() {
         </div>
       </Block>
 
-      <section className="grid gap-5">
+      <section className="grid gap-3">
         <SectionLabel zh="組合示範" en="Sample · 平日 17:47" aside="行政大樓發車" />
-        <Accordion multiple defaultValue={["2"]} className="border-b border-rule-strong sm:mx-5">
+        <Accordion multiple defaultValue={["2"]} className="sm:mx-5">
           <RouteRow route={r2} c={compute(r2, false, sampleNow)} open now={sampleNow} />
           <RouteRow route={r3} c={compute(r3, false, sampleNow)} open={false} now={sampleNow} />
         </Accordion>

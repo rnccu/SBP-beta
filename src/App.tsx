@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { BUS_DATA, HOLI, INFO, INFO_WK, MODE_NOTE, SOURCE_URL, type Info, type Route } from "./data";
-import { compute, fmt, phrases, statusOf, timesOf, toMins, type Computed } from "./logic";
+import { compute, fmt, TOKEN, tokens, statusOf, timesOf, toMins, type Computed } from "./logic";
 import { TestPanel, type Override } from "./TestPanel";
 import logoDark from "./assets/nccusa-logo-dark.png";
 import logoLight from "./assets/nccusa-logo-light.png";
@@ -18,12 +18,15 @@ type Mode = "weekday" | "weekend";
 export function Phr({ text }: { text: string }) {
   return (
     <>
-      {phrases(text).map((p, i) => (
-        <span key={i}>
-          <span className="whitespace-nowrap">{p.trimEnd()}</span>
-          {/\s$/.test(p) ? " " : ""}
-        </span>
-      ))}
+      {tokens(text).map((p, i) =>
+        TOKEN.test(p) ? (
+          <span key={i} className="whitespace-nowrap">
+            {p}
+          </span>
+        ) : (
+          p
+        ),
+      )}
     </>
   );
 }
@@ -33,9 +36,9 @@ export function Nw({ children }: { children: ReactNode }) {
 }
 
 /** 品牌手冊的標籤列：中文＋英文小標，下面一條細線 */
-export function SectionLabel({ zh, en, aside }: { zh: string; en: string; aside?: ReactNode }) {
+export function SectionLabel({ zh, en, aside, className }: { zh: string; en: string; aside?: ReactNode; className?: string }) {
   return (
-    <div className="mx-5 flex items-baseline gap-2 border-b border-rule-strong pb-2 text-[13px] leading-5">
+    <div className={cn("mx-5 flex items-baseline gap-2 border-b border-rule-strong pb-2 text-[13px] leading-5", className)}>
       <span className="font-medium">{zh}</span>
       <span className="text-muted-foreground">{en}</span>
       {aside && <span className="ms-auto text-muted-foreground">{aside}</span>}
@@ -249,7 +252,7 @@ function Peaks({ peaks, now, live }: { peaks: string[]; now: number; live: boole
 
 export function Row({ k, full, children }: { k: string; full?: boolean; children: ReactNode }) {
   return (
-    <div className={cn("grid gap-x-3 gap-y-2 border-t border-border py-3", full ? "grid-cols-1" : "grid-cols-[5em_minmax(0,1fr)]")}>
+    <div className={cn("grid gap-x-3 gap-y-2 border-t border-border py-3", full ? "grid-cols-1" : "grid-cols-[5em_minmax(0,1fr)] items-baseline")}>
       <dt className="text-[13px] font-medium text-muted-foreground">{k}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
@@ -354,7 +357,7 @@ const RIDE: { k: string; key?: boolean; body: ReactNode }[] = [
       </>
     ),
   },
-  { k: "搭乘對象", body: <><Phr text="本校學生、教職員工、退休人員及校友。" /><Nw>目前暫不提供</Nw><Nw>本校師生及教職員工</Nw><Nw>以外之民眾搭乘。</Nw></> },
+  { k: "搭乘對象", body: <Phr text="本校學生、教職員工、退休人員及校友。目前暫不提供本校師生及教職員工以外之民眾搭乘。" /> },
   {
     k: "停駛",
     body: (
@@ -364,7 +367,7 @@ const RIDE: { k: string; key?: boolean; body: ReactNode }[] = [
       </ul>
     ),
   },
-  { k: "補班日", body: <><Nw>遇行政院</Nw><Nw>人事行政總處</Nw><Nw>補行上班日，</Nw><Phr text="依平常上課日班表行駛。" /></> },
+  { k: "補班日", body: <Phr text="遇行政院人事行政總處補行上班日，依平常上課日班表行駛。" /> },
   { k: "無障礙", key: true, body: <Phr text="車號 KKA-0967 為無障礙公車，可由公車動態系統查詢車號。" /> },
   { k: "禮讓座位", body: <Phr text="請禮讓座位給有需要的人（如退休人員）。" /> },
   {
@@ -429,7 +432,7 @@ export default function App() {
         />
         <div className="flex items-end justify-between gap-4 px-5 pb-8 pt-5">
           <h1 className="font-serif text-display font-black tracking-[0.02em] text-brand-ink dark:text-foreground">
-            恩嘻嘻優
+            <span className="text-[1.15em]">NCCU</span>
             <br />
             校車在哪裡
           </h1>
@@ -445,7 +448,7 @@ export default function App() {
       {TEST_MODE && <TestPanel override={override} now={now} isWeekend={isWeekend} onChange={changeOverride} />}
 
       <main>
-        <SectionLabel zh="即時班次" en="Departures" aside="行政大樓發車" />
+        <SectionLabel zh="即時班次" en="Departures" aside="行政大樓發車" className="mb-3" />
         <Accordion
           multiple
           value={openIds}
@@ -461,7 +464,6 @@ export default function App() {
               return next;
             });
           }}
-          className="border-b border-rule-strong"
         >
           {computed.map(({ r, c }) => (
             <RouteRow key={r.id} route={r} c={c} open={openIds.includes(r.id)} now={now} />
@@ -470,7 +472,7 @@ export default function App() {
       </main>
 
       <Accordion multiple value={sectOpen} onValueChange={(v) => setSectOpen(v as string[])} className="mt-10">
-        <SectionLabel zh="班表與規定" en="Timetable & Rules" />
+        <SectionLabel zh="班表與規定" en="Timetable & Rules" className="mb-3" />
         <AccordionItem value="info" className="border-border">
           <AccordionTrigger className="items-center rounded-none px-5 py-5 focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:size-5 [&>[data-slot=accordion-indicator]]:translate-y-0">
             <span className="grid gap-1">
@@ -479,40 +481,42 @@ export default function App() {
             </span>
           </AccordionTrigger>
           <AccordionPanel className="pb-6 text-base text-foreground">
-            <div className="grid gap-3 px-5 pb-3">
+            <div className="px-5 pb-4">
               <Tabs value={mode} onValueChange={(v) => setInfoMode(v as Mode)}>
                 <TabsList className="w-full" size="lg">
                   <TabsTab value="weekday">平日</TabsTab>
                   <TabsTab value="weekend">假日</TabsTab>
                 </TabsList>
               </Tabs>
-              {MODE_NOTE[mode] && (
-                <p className="text-sm leading-6">
-                  <Phr text={MODE_NOTE[mode]} />
-                </p>
-              )}
             </div>
             <Accordion
               key={mode}
               multiple
               value={infoOpen}
               onValueChange={(v) => setInfoOpen(v as string[])}
-              className="border-t border-border"
+              className="border-y border-border"
             >
               {(mode === "weekend" ? INFO_WK : INFO).map((r) => (
                 <InfoRow key={r.id} r={r} now={now} live={live} />
               ))}
             </Accordion>
-            <p className="px-5 pt-4 text-[13px] text-muted-foreground">
-              資料來源：
-              <a className="text-brand-ink underline underline-offset-4" href={SOURCE_URL} target="_blank" rel="noopener">
-                總務處公告（115-1）
-              </a>
-            </p>
+            <div className="grid gap-2 px-5 pt-4">
+              {MODE_NOTE[mode] && (
+                <p className="text-sm leading-6">
+                  <Phr text={MODE_NOTE[mode]} />
+                </p>
+              )}
+              <p className="text-[13px] text-muted-foreground">
+                資料來源：
+                <a className="text-brand-ink underline underline-offset-4" href={SOURCE_URL} target="_blank" rel="noopener">
+                  總務處公告（115-1）
+                </a>
+              </p>
+            </div>
           </AccordionPanel>
         </AccordionItem>
 
-        <AccordionItem value="ride" className="border-b border-rule-strong">
+        <AccordionItem value="ride" className="border-border">
           <AccordionTrigger className="items-center rounded-none px-5 py-5 focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:size-5 [&>[data-slot=accordion-indicator]]:translate-y-0">
             <span className="grid gap-1">
               <span className="font-serif text-2xl font-bold leading-tight text-brand-ink dark:text-foreground">乘車資訊</span>
