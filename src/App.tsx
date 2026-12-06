@@ -198,10 +198,16 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
             {route.stops.map((s, i) => (
               <li key={i} className="flex items-baseline gap-2 whitespace-nowrap">
                 <span aria-hidden="true" className={cn("w-4 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
-                {s}
+                <span className={cn(s === route.turn && "font-bold", s === route.turn && !soon && "text-brand-ink")}>{s}</span>
+                {s === route.turn && <span className="sr-only">（折返站）</span>}
               </li>
             ))}
           </ol>
+          {route.stopNote && (
+            <p className={cn("mt-2 text-sm leading-6", sub)}>
+              <Phr text={route.stopNote} />
+            </p>
+          )}
         </div>
       </AccordionPanel>
     </AccordionItem>
