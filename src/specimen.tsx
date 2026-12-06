@@ -31,7 +31,8 @@ const DERIVED = [
 ];
 
 const SCALE = [
-  { tag: "標題", spec: "Crimson Text 700 ＋ Noto Serif TC 900 · 44 / 1.05；NCCU 放大 1.15 倍", el: <span className="font-serif text-display font-black text-brand-ink"><span className="text-[1.15em]">NCCU</span><br />校車在哪裡</span> },
+  { tag: "頁首標題", spec: "Crimson Text 700 · 22–28（隨螢幕寬度）/ 1", el: <span className="whitespace-nowrap font-serif text-[1.75rem] font-bold leading-none text-brand-ink">NCCU Shuttle</span> },
+  { tag: "營運狀態", spec: "Noto Sans TC 500 · 13–15 / 1.6", el: <span className="whitespace-nowrap text-[15px] font-medium text-muted-foreground">假日 2、3 路營運中</span> },
   { tag: "區塊標題", spec: "Noto Serif TC 700 · 24 / 1.25", el: <span className="font-serif text-2xl font-bold text-brand-ink">班次資訊</span> },
   { tag: "發車時刻", spec: "Outfit 600 · 48 / 1 · tnum", el: <span className="font-sans text-time font-semibold tnum">17:50</span> },
   { tag: "目的地", spec: "Noto Sans TC 700 · 18 / 1.4", el: <span className="text-lg font-bold">往 六期運動場</span> },
@@ -65,8 +66,8 @@ function Specimen() {
       <header>
         <SectionLabel zh="品牌範本" en="Style Guide" aside="依政大品牌識別手冊 2025.08 v4" />
         <div className="flex flex-wrap items-end justify-between gap-4 px-5 pt-5">
-          <h1 className="font-serif text-display font-black text-brand-ink dark:text-foreground">
-            <span className="text-[1.15em]">NCCU</span> 校車在哪裡
+          <h1 className="font-serif text-display font-bold text-brand-ink dark:text-foreground">
+            NCCU Shuttle
           </h1>
           <Button variant="outline" onClick={toggle}>
             {dark ? "看淺色模式" : "看深色模式"}
@@ -123,12 +124,12 @@ function Specimen() {
         <div className="grid gap-8 sm:grid-cols-2">
           <div className="grid gap-2">
             <div className="text-[13px] text-muted-foreground">襯線字體群（手冊 P32）：標題</div>
-            <div className="font-serif text-4xl font-black leading-tight">知行合一 創新未來</div>
+            <div className="font-serif text-4xl font-bold leading-tight">知行合一 創新未來</div>
             <div className="font-serif text-3xl font-semibold leading-tight" style={{ fontFamily: '"Crimson Text", serif' }}>
               Bridge the World
             </div>
             <p className="text-sm text-muted-foreground">
-              手冊指定源流明體，但它沒有網頁字型服務，依手冊「選用風格相近的明體」改用 Noto Serif TC。只用在站名大標與區塊標題，讓頁面帶有政大人文社科的書卷感。
+              手冊指定源流明體，但它沒有網頁字型服務，依手冊「選用風格相近的明體」改用 Noto Serif TC。只用在頁首標題與區塊標題，讓頁面帶有政大人文社科的書卷感。
             </p>
           </div>
           <div className="grid gap-2">

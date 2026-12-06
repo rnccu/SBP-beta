@@ -419,30 +419,20 @@ export default function App() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-[640px] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-      <header className="pt-4">
-        <SectionLabel
-          zh="政大校園公車"
-          en="NCCU Shuttle"
-          aside={
-            <>
-              <Nw>{isWeekend ? "假日" : "平日"}</Nw>{" "}
-              <Nw>{running.length ? `${running.join("、")} 路營運中` : "今日全線已收班"}</Nw>
-            </>
-          }
-        />
-        <div className="flex items-end justify-between gap-4 px-5 pb-8 pt-5">
-          <h1 className="font-serif text-display font-black tracking-[0.02em] text-brand-ink dark:text-foreground">
-            <span className="text-[1.15em]">NCCU</span>
-            <br />
-            校車在哪裡
+      <header className="mx-5 mb-8 pt-5">
+        <div className="flex items-baseline gap-3 border-b border-rule-strong pb-3">
+          <h1 className="whitespace-nowrap font-serif text-[clamp(1.375rem,6.4vw,1.75rem)] font-bold leading-none text-brand-ink dark:text-foreground">
+            NCCU Shuttle
           </h1>
-          {override.on && (
-            <span className="pb-2 text-end text-sm text-muted-foreground">
-              測試時間
-              <span className="block font-sans text-2xl font-semibold leading-none text-foreground tnum">{fmt(now)}</span>
-            </span>
-          )}
+          <span className="ms-auto whitespace-nowrap text-[clamp(13px,3.8vw,15px)] font-medium text-muted-foreground">
+            {isWeekend ? "假日" : "平日"} {running.length ? `${running.join("、")} 路營運中` : "今日全線已收班"}
+          </span>
         </div>
+        {override.on && (
+          <p className="pt-2 text-end text-sm text-muted-foreground">
+            測試時間 <span className="font-sans font-semibold text-foreground tnum">{fmt(now)}</span>
+          </p>
+        )}
       </header>
 
       {TEST_MODE && <TestPanel override={override} now={now} isWeekend={isWeekend} onChange={changeOverride} />}
