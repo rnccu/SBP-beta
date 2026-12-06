@@ -420,7 +420,7 @@ export default function App() {
   return (
     <div className="mx-auto min-h-dvh max-w-[640px] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <header className="mx-5 mb-2 pt-5">
-        <div className="flex items-baseline gap-3 border-b border-rule-strong pb-3">
+        <div className="flex items-baseline gap-3 pb-3">
           <h1 className="whitespace-nowrap font-serif text-[clamp(1.375rem,6.4vw,1.75rem)] font-bold leading-none text-brand-ink dark:text-foreground">
             NCCU Shuttle
           </h1>
