@@ -91,7 +91,7 @@
   --warning: #d0736b;
   --warning-foreground: #d0736b;
 
-  --border: color-mix(in srgb, var(--nccu-white) 14%, #080e1c);
+  --border: color-mix(in srgb, var(--nccu-white) 17%, #080e1c); /* 對底 1.6:1，與淺色模式暖灰線相同 */
   --input: color-mix(in srgb, var(--nccu-white) 24%, #080e1c);
   --ring: #b2bcd2;
   --rule-strong: color-mix(in srgb, var(--nccu-white) 70%, #080e1c);

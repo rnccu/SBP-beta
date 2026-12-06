@@ -227,7 +227,7 @@ export function Timetable({ times, now, live }: { times: string[]; now: number; 
             key={t}
             className={cn(
               "rounded-sm py-2 text-center font-sans text-[15px] tnum",
-              t === next ? "bg-now font-semibold text-white" : past ? "text-muted-foreground/70" : "bg-muted",
+              t === next ? "bg-now font-semibold text-white" : past ? "text-muted-foreground" : "bg-muted",
             )}
           >
             {t === next && <span className="sr-only">下一班 </span>}
@@ -252,7 +252,7 @@ function Peaks({ peaks, now, live }: { peaks: string[]; now: number; live: boole
             key={p}
             className={cn(
               "rounded-sm py-2 text-center font-sans text-[15px] tnum",
-              cur ? "bg-now font-semibold text-white" : past ? "text-muted-foreground/70" : "bg-muted",
+              cur ? "bg-now font-semibold text-white" : past ? "text-muted-foreground" : "bg-muted",
             )}
           >
             {cur && <span className="sr-only">目前尖峰 </span>}
