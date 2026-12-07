@@ -14,7 +14,6 @@ export type Computed = {
   isClosed: boolean;
   diff: number;
   bus: string | null;
-  autoCollapsed: boolean;
   later: string[];
   state: State;
 };
@@ -24,7 +23,6 @@ export function compute(route: Route, isWeekend: boolean, now: number): Computed
   let isClosed = false;
   let diff = 0;
   let bus: string | null = null;
-  let autoCollapsed = false;
 
   if (route.id === "1") {
     queue = "左側隊伍";
@@ -36,28 +34,16 @@ export function compute(route: Route, isWeekend: boolean, now: number): Computed
     queue = "左側隊伍";
   }
 
-  // 發車前 5 分鐘內（含發車後 3 分鐘緩衝）才自動展開
+  // 下一班：發車後保留 3 分鐘緩衝（展開與否改由即時動態決定，見 App.tsx）
   if (!route.isDemand && route.times) {
     bus = route.times.find((t) => toMins(t) + 3 >= now) ?? null;
-    if (bus) {
-      diff = toMins(bus) - now;
-      if (diff > 5) autoCollapsed = true;
-    } else isClosed = true;
+    if (bus) diff = toMins(bus) - now;
+    else isClosed = true;
   }
-  if (isClosed) autoCollapsed = true;
 
   const later = bus && route.times ? route.times.filter((t) => toMins(t) > toMins(bus!)).slice(0, 2) : [];
   const state: State = isClosed ? "closed" : route.isDemand || diff <= 10 ? "soon" : "active";
-  return { queue, isClosed, diff, bus, autoCollapsed, later, state };
-}
-
-export function statusOf(route: Route, c: Computed) {
-  if (c.isClosed) return "已收班";
-  if (route.isDemand) return "營運中";
-  if (c.diff < 0) return "發車中";
-  if (c.state === "soon") return "即將發車";
-  if (c.diff <= 15) return "候車中";
-  return "未發車";
+  return { queue, isClosed, diff, bus, later, state };
 }
 
 export const timesOf = (id: string) =>
