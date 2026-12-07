@@ -72,9 +72,9 @@ const MARK_TEXT: Record<Mark, string> = { stop: "停靠中", arriving: "進站�
 const RANK: Record<Mark, number> = { soon: 1, arriving: 2, stop: 3 };
 
 /** 停靠站旁的即時位置標示 */
-export function Here({ mark }: { mark: Mark }) {
+export function Here({ mark, className }: { mark: Mark; className?: string }) {
   return (
-    <Badge variant="outline" size="sm" className="self-center rounded-sm border-current bg-transparent px-1 text-current dark:bg-transparent">
+    <Badge variant="outline" size="sm" className={cn("self-center rounded-sm border-current bg-transparent px-1 text-current dark:bg-transparent", className)}>
       <span className="sr-only">公車</span>
       {MARK_TEXT[mark]}
     </Badge>
@@ -244,11 +244,11 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
               return (
                 <li key={i} className="flex items-baseline gap-2">
                   <span aria-hidden="true" className={cn("w-5 shrink-0 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
-                  {/* 窄螢幕放不下時，即時標示換到站名下一行 */}
-                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  {/* 即時標示靠右對齊；窄螢幕放不下時換到站名下一行，同樣靠右 */}
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                     <span className={cn("whitespace-nowrap", turn && "font-bold", turn && !blue && "text-brand-ink")}>{s}</span>
                     {turn && <span className="sr-only">（折返站）</span>}
-                    {marks[i] && <Here mark={marks[i]!} />}
+                    {marks[i] && <Here mark={marks[i]!} className="ms-auto" />}
                   </span>
                 </li>
               );
