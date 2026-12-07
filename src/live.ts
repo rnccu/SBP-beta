@@ -9,7 +9,7 @@ const GPS_MAX_AGE = 3 * 60_000; // 車機超過 3 分鐘沒回報就當作離線
 const STOP_MAX_AGE = 5 * 60_000; // 停靠站紀錄超過 5 分鐘就不顯示位置
 
 type Dir = "up" | "down";
-export type LiveBus = { no: string; dir: Dir; stop: string; onStop: boolean; accessible: boolean };
+export type LiveBus = { no: string; dir: Dir; stop: string; onStop: boolean };
 export type Live = { buses: LiveBus[]; mock: boolean } | null;
 
 // 用車子所在的站牌判斷路線與方向，不用車牌（同一輛車一天內會換路線）。
@@ -25,9 +25,6 @@ const STOP = new Map<number, { no: string; dir: Dir; name: string }>([
   ...S("3", "up", [[127380, "行政大樓"], [129751, "百年樓"], [205512, "藝文中心"], [127381, "好漢坡"], [215374, "自強一二三舍"], [194576, "山居學習中心"]]),
   ...S("3", "down", [[181259, "好漢坡"], [205513, "藝文中心"], [181261, "百年樓"], [204875, "行政大樓"], [205534, "行政大樓"], [205535, "行政大樓"]]),
 ]);
-
-// 總務處公告的無障礙公車
-const ACCESSIBLE = new Set(["KKA-0967"]);
 
 type BusData = { BusID: string; DutyStatus: string; BusStatus: string; DataTime: string };
 type BusEvent = { BusID: string; StopID: string; CarOnStop: string; DataTime: string };
@@ -54,7 +51,7 @@ export async function fetchLive(): Promise<LiveBus[]> {
     if (!e || !(age(e.DataTime) < STOP_MAX_AGE)) continue;
     const st = STOP.get(Number(e.StopID));
     if (!st) continue; // 不在政大校車站點（例如跑其他路線）
-    out.push({ no: st.no, dir: st.dir, stop: st.name, onStop: e.CarOnStop === "1", accessible: ACCESSIBLE.has(g.BusID) });
+    out.push({ no: st.no, dir: st.dir, stop: st.name, onStop: e.CarOnStop === "1" });
   }
   return out;
 }
@@ -62,8 +59,8 @@ export async function fetchLive(): Promise<LiveBus[]> {
 /** 測試模式用的模擬位置：每條營運中的路線各放一輛上山、一輛下山的車，隨測試時間移動 */
 export function mockLive(routes: { no: string; stops: string[]; down: string[] }[], now: number): LiveBus[] {
   return routes.flatMap((r, i) => [
-    { no: r.no, dir: "up" as const, stop: r.stops[(now + i) % r.stops.length], onStop: now % 2 === 0, accessible: i === 0 },
-    { no: r.no, dir: "down" as const, stop: r.down[(now + i + 2) % r.down.length], onStop: now % 3 === 0, accessible: false },
+    { no: r.no, dir: "up" as const, stop: r.stops[(now + i) % r.stops.length], onStop: now % 2 === 0 },
+    { no: r.no, dir: "down" as const, stop: r.down[(now + i + 2) % r.down.length], onStop: now % 3 === 0 },
   ]);
 }
 

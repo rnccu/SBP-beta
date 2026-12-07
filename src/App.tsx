@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { BUS_DATA, HOLI, INFO, INFO_WK, MODE_NOTE, SOURCE_URL, type Info, type Route } from "./data";
-import { compute, fmt, TOKEN, tokens, statusOf, timesOf, toMins, type Computed } from "./logic";
+import { compute, fmt, TOKEN, tokens, timesOf, toMins, type Computed } from "./logic";
 import { TestPanel, type Override } from "./TestPanel";
 import { mockLive, useLive, type LiveBus } from "./live";
 import logoDark from "./assets/nccusa-logo-dark.png";
@@ -86,53 +86,53 @@ export function StatusBadge({ text, onBlue }: { text: string; onBlue: boolean })
   );
 }
 
+type Mark = "stop" | "soon";
+
 /** 停靠站旁的即時位置標示 */
-function Here({ onStop }: { onStop: boolean }) {
+function Here({ mark }: { mark: Mark }) {
   return (
     <Badge variant="outline" size="sm" className="self-center rounded-sm border-current bg-transparent px-1 text-current dark:bg-transparent">
       <span className="sr-only">公車</span>
-      {onStop ? "停靠中" : "剛離站"}
+      {mark === "stop" ? "停靠中" : "即將進站"}
     </Badge>
   );
+}
+
+/**
+ * 把即時位置換成整條路線（去程接返程）上的標示：
+ * 車停在某站 → 該站「停靠中」；車離開某站往下一站 → 後面兩站「即將進站」，直到抵達下一站才改成停靠中。
+ */
+function marksOf(route: Route, loop: string[], buses: LiveBus[]): (Mark | undefined)[] {
+  const last = route.stops.length - 1; // 折返站在去程最後一站
+  const marks: (Mark | undefined)[] = [];
+  for (const b of buses) {
+    const pos = b.dir === "up" ? route.stops.indexOf(b.stop)
+      : b.stop === route.turn ? last
+      : route.down.indexOf(b.stop) < 0 ? -1 : last + route.down.indexOf(b.stop);
+    if (pos < 0) continue;
+    if (b.onStop) marks[pos] = "stop";
+    else for (const n of [pos + 1, pos + 2]) if (n < loop.length && marks[n] !== "stop") marks[n] = "soon";
+  }
+  return marks;
 }
 
 export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Computed; open: boolean; now: number; buses?: LiveBus[] | null }) {
   const soon = c.state === "soon";
   const closed = c.state === "closed";
-  const status = statusOf(route, c);
 
   const notYet = route.isDemand && c.isClosed && now < 450;
   const headTime = c.isClosed ? (notYet ? "尚未營運" : "末班車已過") : route.isDemand ? "機動發車" : c.bus!;
   const headIsWord = c.isClosed || route.isDemand;
 
-  let big: string;
-  let label: ReactNode;
-  if (c.isClosed) {
-    big = "--:--";
-    label = route.isDemand ? (notYet ? "07:30 開始營運" : "服務結束") : "今日服務已結束";
-  } else if (route.isDemand) {
-    big = "機動發車";
-    label = <Phr text="服務頻率：五到八分鐘一班" />;
-  } else {
-    big = c.bus!;
-    label =
-      c.diff < 0 ? <Phr text="發車中（三分鐘緩衝）" />
-      : c.diff === 0 ? "現在發車"
-      : c.diff > 60 ? <Phr text={`下一班發車（${c.bus}）`} />
-      : <Phr text={`下一班發車（${c.diff} 分鐘後）`} />;
-  }
+  const big = c.isClosed ? "--:--" : route.isDemand ? "機動發車" : c.bus!;
 
   const sub = soon ? "text-primary-foreground/75" : "text-muted-foreground";
 
-  // 即時動態：收班時不顯示；上山的車標在停靠站旁，下山的車另列一行
+  // 停靠站列出完整路線：去程接返程（返程第一站就是折返站，不重複）
+  const loop = [...route.stops, ...route.down.slice(1)];
+  // 即時動態：收班時不顯示
   const mine = !c.isClosed && buses ? buses.filter((b) => b.no === route.no) : null;
-  const upAt = new Map<string, boolean>();
-  for (const b of mine ?? []) if (b.dir === "up") upAt.set(b.stop, upAt.get(b.stop) || b.onStop);
-  const downs = (mine ?? [])
-    .filter((b) => b.dir === "down")
-    .sort((a, b) => route.down.indexOf(a.stop) - route.down.indexOf(b.stop));
-  const atOrigin = upAt.get(route.stops[0]) === true;
-  const accessible = mine?.some((b) => b.accessible) ?? false;
+  const marks = mine ? marksOf(route, loop, mine) : [];
 
   return (
     <AccordionItem
@@ -181,17 +181,7 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
 
       <AccordionPanel className={cn("grid gap-4 px-5 pb-5 text-base", soon ? "text-primary-foreground" : closed ? "text-muted-foreground" : "text-foreground")}>
         <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <StatusBadge text={status} onBlue={soon} />
-            <span className={cn("text-sm", sub)}>{label}</span>
-            {atOrigin && <span className="text-sm font-medium">車已在{route.stops[0]}</span>}
-            {accessible && (
-              <Badge variant="outline" size="lg" className="rounded-sm border-current bg-transparent px-2 font-medium text-current dark:bg-transparent">
-                無障礙公車行駛中
-              </Badge>
-            )}
-          </div>
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
             <span
               aria-hidden={c.isClosed || route.isDemand ? true : undefined}
               className={cn(
@@ -221,28 +211,23 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
             role="list"
             aria-labelledby={`stops-${route.id}`}
             className="grid grid-flow-col grid-cols-2 gap-x-4 gap-y-1 text-sm leading-6"
-            style={{ gridTemplateRows: `repeat(${Math.ceil(route.stops.length / 2)}, auto)` }}
+            style={{ gridTemplateRows: `repeat(${Math.ceil(loop.length / 2)}, auto)` }}
           >
-            {route.stops.map((s, i) => (
-              <li key={i} className="flex items-baseline gap-2 whitespace-nowrap">
-                <span aria-hidden="true" className={cn("w-4 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
-                <span className={cn(s === route.turn && "font-bold", s === route.turn && !soon && "text-brand-ink")}>{s}</span>
-                {s === route.turn && <span className="sr-only">（折返站）</span>}
-                {upAt.has(s) && <Here onStop={upAt.get(s)!} />}
-              </li>
-            ))}
+            {loop.map((s, i) => {
+              const turn = i === route.stops.length - 1;
+              return (
+                <li key={i} className="flex items-baseline gap-2">
+                  <span aria-hidden="true" className={cn("w-5 shrink-0 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
+                  {/* 窄螢幕放不下時，即時標示換到站名下一行 */}
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <span className={cn("whitespace-nowrap", turn && "font-bold", turn && !soon && "text-brand-ink")}>{s}</span>
+                    {turn && <span className="sr-only">（折返站）</span>}
+                    {marks[i] && <Here mark={marks[i]!} />}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
-          {downs.length > 0 && (
-            <p className="mt-2 text-sm leading-6">
-              <span className={sub}>下山：</span>
-              {downs.map((b, i) => (
-                <span key={i} className="whitespace-nowrap">
-                  {i > 0 && "、"}
-                  {b.stop}（{b.onStop ? "停靠中" : "剛離站"}）
-                </span>
-              ))}
-            </p>
-          )}
           {route.stopNote && (
             <p className={cn("mt-2 text-sm leading-6", sub)}>
               <Phr text={route.stopNote} />
