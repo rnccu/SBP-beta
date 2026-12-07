@@ -46,15 +46,6 @@ export function compute(route: Route, isWeekend: boolean, now: number): Computed
   return { queue, isClosed, diff, bus, later, state };
 }
 
-export function statusOf(route: Route, c: Computed) {
-  if (c.isClosed) return "已收班";
-  if (route.isDemand) return "營運中";
-  if (c.diff < 0) return "發車中";
-  if (c.state === "soon") return "即將發車";
-  if (c.diff <= 15) return "候車中";
-  return "未發車";
-}
-
 export const timesOf = (id: string) =>
   [...BUS_DATA.weekday, ...BUS_DATA.weekend].find((r) => r.id === id)?.times ?? [];
 

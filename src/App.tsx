@@ -67,31 +67,12 @@ export function RouteNo({ no, tone }: { no: string; tone: "solid" | "reverse" | 
 
 /* ---------- 即時班次 ---------- */
 
-export function StatusBadge({ text, onBlue }: { text: string; onBlue: boolean }) {
-  const now = text === "即將發車" || text === "發車中";
-  return (
-    <Badge
-      size="lg"
-      className={cn(
-        "rounded-sm px-2 font-medium",
-        now && "bg-now text-white",
-        text === "營運中" && "bg-white text-nccu-blue",
-        (text === "候車中" || text === "未發車") && "border-current bg-transparent text-current",
-        text === "已收班" && "bg-muted text-muted-foreground",
-        onBlue && !now && text !== "營運中" && "border-white/60",
-      )}
-    >
-      {text}
-    </Badge>
-  );
-}
-
-type Mark = "stop" | "arriving" | "soon";
+export type Mark = "stop" | "arriving" | "soon";
 const MARK_TEXT: Record<Mark, string> = { stop: "停靠中", arriving: "進站中", soon: "即將進站" };
 const RANK: Record<Mark, number> = { soon: 1, arriving: 2, stop: 3 };
 
 /** 停靠站旁的即時位置標示 */
-function Here({ mark }: { mark: Mark }) {
+export function Here({ mark }: { mark: Mark }) {
   return (
     <Badge variant="outline" size="sm" className="self-center rounded-sm border-current bg-transparent px-1 text-current dark:bg-transparent">
       <span className="sr-only">公車</span>
@@ -151,6 +132,16 @@ function legOf(route: Route, loop: string[], buses: LiveBus[]): "去程" | "返�
   return b.onStop && b.dir === "up" ? "去程" : "返程";
 }
 
+/** 路線列右側的目前班次（去程／返程） */
+export function LegBadge({ leg }: { leg: "去程" | "返程" }) {
+  return (
+    <Badge variant="outline" size="lg" className="rounded-sm border-current bg-transparent px-2 text-current dark:bg-transparent">
+      <span className="sr-only">目前班次 </span>
+      {leg}
+    </Badge>
+  );
+}
+
 export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Computed; open: boolean; now: number; buses?: LiveBus[] | null }) {
   const closed = c.state === "closed";
 
@@ -168,8 +159,9 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
   const marks = running ? marksOf(route, loop, mine) : [];
   const leg = running ? legOf(route, loop, mine) : null;
 
-  // 有車在跑一律標藍；沒有車時，即將發車也標藍（是否展開由頁面決定）
-  const blue = running || (!closed && c.state === "soon");
+  // 有車在跑一律標藍；沒有車時，有班表的路線即將發車也標藍（是否展開由頁面決定）。
+  // 1 路機動發車沒有「即將發車」可言，沒車就不標藍
+  const blue = running || (!closed && !route.isDemand && c.state === "soon");
   const muted = closed && !running;
   const sub = blue ? "text-primary-foreground/75" : "text-muted-foreground";
 
@@ -198,10 +190,7 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
         </span>
         <span className="grid justify-items-end">
           {open && leg ? (
-            <Badge variant="outline" size="lg" className="rounded-sm border-current bg-transparent px-2 text-current dark:bg-transparent">
-              <span className="sr-only">目前班次 </span>
-              {leg}
-            </Badge>
+            <LegBadge leg={leg} />
           ) : (
             <span
               className={cn(
