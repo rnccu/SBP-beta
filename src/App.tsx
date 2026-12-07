@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { BUS_DATA, HOLI, INFO, INFO_WK, MODE_NOTE, SOURCE_URL, type Info, type Route } from "./data";
 import { compute, fmt, TOKEN, tokens, statusOf, timesOf, toMins, type Computed } from "./logic";
 import { TestPanel, type Override } from "./TestPanel";
+import { mockLive, useLive, type LiveBus } from "./live";
 import logoDark from "./assets/nccusa-logo-dark.png";
 import logoLight from "./assets/nccusa-logo-light.png";
 
@@ -85,7 +86,17 @@ export function StatusBadge({ text, onBlue }: { text: string; onBlue: boolean })
   );
 }
 
-export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; open: boolean; now: number }) {
+/** 停靠站旁的即時位置標示 */
+function Here({ onStop }: { onStop: boolean }) {
+  return (
+    <Badge variant="outline" size="sm" className="self-center rounded-sm border-current bg-transparent px-1 text-current dark:bg-transparent">
+      <span className="sr-only">公車</span>
+      {onStop ? "停靠中" : "剛離站"}
+    </Badge>
+  );
+}
+
+export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Computed; open: boolean; now: number; buses?: LiveBus[] | null }) {
   const soon = c.state === "soon";
   const closed = c.state === "closed";
   const status = statusOf(route, c);
@@ -112,6 +123,16 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
   }
 
   const sub = soon ? "text-primary-foreground/75" : "text-muted-foreground";
+
+  // 即時動態：收班時不顯示；上山的車標在停靠站旁，下山的車另列一行
+  const mine = !c.isClosed && buses ? buses.filter((b) => b.no === route.no) : null;
+  const upAt = new Map<string, boolean>();
+  for (const b of mine ?? []) if (b.dir === "up") upAt.set(b.stop, upAt.get(b.stop) || b.onStop);
+  const downs = (mine ?? [])
+    .filter((b) => b.dir === "down")
+    .sort((a, b) => route.down.indexOf(a.stop) - route.down.indexOf(b.stop));
+  const atOrigin = upAt.get(route.stops[0]) === true;
+  const accessible = mine?.some((b) => b.accessible) ?? false;
 
   return (
     <AccordionItem
@@ -163,6 +184,12 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <StatusBadge text={status} onBlue={soon} />
             <span className={cn("text-sm", sub)}>{label}</span>
+            {atOrigin && <span className="text-sm font-medium">車已在{route.stops[0]}</span>}
+            {accessible && (
+              <Badge variant="outline" size="lg" className="rounded-sm border-current bg-transparent px-2 font-medium text-current dark:bg-transparent">
+                無障礙公車行駛中
+              </Badge>
+            )}
           </div>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
             <span
@@ -186,8 +213,9 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
         </div>
 
         <div>
-          <div id={`stops-${route.id}`} className={cn("mb-2 border-b pb-1 text-[13px]", sub, soon ? "border-white/30" : "border-border")}>
-            停靠站
+          <div className={cn("mb-2 flex items-baseline border-b pb-1 text-[13px]", sub, soon ? "border-white/30" : "border-border")}>
+            <span id={`stops-${route.id}`}>停靠站</span>
+            {mine && <span className="ms-auto">即時位置</span>}
           </div>
           <ol
             role="list"
@@ -200,9 +228,21 @@ export function RouteRow({ route, c, open, now }: { route: Route; c: Computed; o
                 <span aria-hidden="true" className={cn("w-4 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
                 <span className={cn(s === route.turn && "font-bold", s === route.turn && !soon && "text-brand-ink")}>{s}</span>
                 {s === route.turn && <span className="sr-only">（折返站）</span>}
+                {upAt.has(s) && <Here onStop={upAt.get(s)!} />}
               </li>
             ))}
           </ol>
+          {downs.length > 0 && (
+            <p className="mt-2 text-sm leading-6">
+              <span className={sub}>下山：</span>
+              {downs.map((b, i) => (
+                <span key={i} className="whitespace-nowrap">
+                  {i > 0 && "、"}
+                  {b.stop}（{b.onStop ? "停靠中" : "剛離站"}）
+                </span>
+              ))}
+            </p>
+          )}
           {route.stopNote && (
             <p className={cn("mt-2 text-sm leading-6", sub)}>
               <Phr text={route.stopNote} />
@@ -427,6 +467,10 @@ export default function App() {
   const openIds = computed.filter(({ r, c }) => !(manual[r.id] ?? c.autoCollapsed)).map(({ r }) => r.id);
   const running = computed.filter(({ c }) => !c.isClosed).map(({ r }) => r.no);
 
+  // 有路線營運時才抓即時動態；測試模式改用模擬位置，因為真實資料對不上測試時間
+  const real = useLive(running.length > 0 && !override.on);
+  const buses = override.on ? mockLive(computed.filter(({ c }) => !c.isClosed).map(({ r }) => r), now) : real?.buses ?? null;
+
   const today: Mode = isWeekend ? "weekend" : "weekday";
   const mode = infoMode ?? today;
   const live = mode === today;
@@ -475,7 +519,7 @@ export default function App() {
           }}
         >
           {computed.map(({ r, c }) => (
-            <RouteRow key={r.id} route={r} c={c} open={openIds.includes(r.id)} now={now} />
+            <RouteRow key={r.id} route={r} c={c} open={openIds.includes(r.id)} now={now} buses={buses} />
           ))}
         </Accordion>
 
@@ -519,6 +563,13 @@ export default function App() {
                 <a className="text-brand-ink underline underline-offset-4" href={SOURCE_URL} target="_blank" rel="noopener">
                   總務處公告（115-1）<span className="sr-only">（另開新視窗）</span>
                 </a>
+              </p>
+              <p className="text-[13px] text-muted-foreground">
+                即時位置：
+                <a className="text-brand-ink underline underline-offset-4" href="https://data.taipei/" target="_blank" rel="noopener">
+                  臺北市公車動態資訊（開放資料）<span className="sr-only">（另開新視窗）</span>
+                </a>
+                ，約有 1 分鐘延遲，僅供參考。
               </p>
             </div>
           </AccordionPanel>

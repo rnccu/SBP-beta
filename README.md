@@ -28,6 +28,16 @@ npm run build    # 產生 dist/index.html
 
 在網址加 `?test`，或把 `src/App.tsx` 的 `TEST_MODE` 改成 `true`，會出現可調時間與平日／假日的測試面板。
 
+## 即時動態
+
+`src/live.ts` 每 20 秒從臺北市公車動態資訊開放資料（`GetBusData`、`GetBusEvent`）讀取校車位置，標在「即時班次」的停靠站旁，下山的車另列一行。
+
+- 只在有路線營運、頁面在前景時抓取；抓不到或瀏覽器不支援 `DecompressionStream` 時，頁面照原本的班表顯示。
+- 用車子所在的站牌 ID 判斷路線與方向，不用車牌（同一輛車一天內會換路線）。站牌 ID 取自 nccu.5284.com.tw，3 路下山的「行政大樓（風雩樓）」「達賢圖書館」視為抵達行政大樓。
+- 不使用開放資料的車上人數、擁擠度（數值不會變動）與車輛規格（與總務處公告不符）。
+- 測試模式（`?test`）改用模擬位置。
+- 總務處更改路線或站點時，要同步更新 `src/live.ts` 的 `STOP` 對照表。
+
 ## 更新班表
 
 班表只在 `src/data.ts`。總務處公告新學期班表時，改 `BUS_DATA`（即時班次用）與 `INFO`／`INFO_WK`（班次資訊用），並更新 `SOURCE_URL`。
@@ -36,6 +46,7 @@ npm run build    # 產生 dist/index.html
 
 - `src/data.ts`：班表、停靠站、行駛路線
 - `src/logic.ts`：下一班、排隊位置、自動展開規則
+- `src/live.ts`：即時動態
 - `src/App.tsx`：頁面
 - `src/styles.css`：政大品牌 token
 - `src/components/ui/`：coss ui 元件
