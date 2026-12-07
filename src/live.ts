@@ -2,15 +2,19 @@
 // 只用車輛位置（GetBusData）與停靠站（GetBusEvent）。
 // 開放資料沒有政大校車的預估到站時間；車上人數與擁擠度數值不會變動、車輛規格與總務處公告不符，所以都不使用。
 import { useEffect, useState } from "react";
+import { BUS_DATA } from "./data";
 
 const BASE = "https://tcgbusfs.blob.core.windows.net/blobbus/";
 const POLL_MS = 10_000;
 const GPS_MAX_AGE = 3 * 60_000; // 車機超過 3 分鐘沒回報就當作離線
-const STOP_MAX_AGE = 5 * 60_000; // 停靠站紀錄超過 5 分鐘就不顯示位置
+// 停靠站紀錄只在進站、離站時更新，停在站上的車紀錄會一直停在進站那一刻，所以停靠中不設期限；
+// 離站後超過 10 分鐘都沒有抵達下一站（校園內站距很短），就不再顯示位置
+const MOVING_MAX_AGE = 10 * 60_000;
+const KEEP_ON_ERROR = 60_000; // 偶爾抓取失敗時，沿用 1 分鐘內的上一筆資料，避免畫面閃爍
 
 type Dir = "up" | "down";
 export type LiveBus = { no: string; dir: Dir; stop: string; onStop: boolean };
-export type Live = { buses: LiveBus[]; mock: boolean } | null;
+export type Live = { buses: LiveBus[] } | null;
 
 // 用車子所在的站牌判斷路線與方向，不用車牌（同一輛車一天內會換路線）。
 // 站牌 ID（取自 nccu.5284.com.tw）→ 正式版的站名。每條路線、每個方向的 ID 都不同。
@@ -25,6 +29,15 @@ const STOP = new Map<number, { no: string; dir: Dir; name: string }>([
   ...S("3", "up", [[127380, "行政大樓"], [129751, "百年樓"], [205512, "藝文中心"], [127381, "好漢坡"], [215374, "自強一二三舍"], [194576, "山居學習中心"]]),
   ...S("3", "down", [[181259, "好漢坡"], [205513, "藝文中心"], [181261, "百年樓"], [204875, "行政大樓"], [205534, "行政大樓"], [205535, "行政大樓"]]),
 ]);
+
+// 開發時檢查：對照表的站名必須出現在 data.ts 的路線裡，改了其中一邊忘了改另一邊時會在 console 提醒
+if (import.meta.env.DEV) {
+  const all = [...BUS_DATA.weekday, ...BUS_DATA.weekend];
+  for (const [id, { no, dir, name }] of STOP) {
+    const r = all.find((x) => x.no === no);
+    if (!r || !(dir === "up" ? r.stops : r.down).includes(name)) console.warn(`live.ts：站牌 ${id}（${no} 路 ${name}）不在 data.ts 的路線裡`);
+  }
+}
 
 type BusData = { BusID: string; DutyStatus: string; BusStatus: string; DataTime: string };
 type BusEvent = { BusID: string; StopID: string; CarOnStop: string; DataTime: string };
@@ -48,7 +61,8 @@ export async function fetchLive(): Promise<LiveBus[]> {
     if (g.DutyStatus === "2" || g.BusStatus === "99") continue; // 已收班、非營運
     if (!(age(g.DataTime) < GPS_MAX_AGE)) continue;
     const e = eventOf.get(g.BusID);
-    if (!e || !(age(e.DataTime) < STOP_MAX_AGE)) continue;
+    if (!e) continue;
+    if (e.CarOnStop !== "1" && !(age(e.DataTime) < MOVING_MAX_AGE)) continue;
     const st = STOP.get(Number(e.StopID));
     if (!st) continue; // 不在政大校車站點（例如跑其他路線）
     out.push({ no: st.no, dir: st.dir, stop: st.name, onStop: e.CarOnStop === "1" });
@@ -73,15 +87,17 @@ export function useLive(enabled: boolean): Live {
       return;
     }
     let alive = true;
+    let lastOk = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       clearTimeout(timer);
       if (document.visibilityState !== "visible") return; // 背景時不抓，回到前景再抓
       try {
         const buses = await fetchLive();
-        if (alive) setLive({ buses, mock: false });
+        lastOk = Date.now();
+        if (alive) setLive({ buses });
       } catch {
-        if (alive) setLive(null);
+        if (alive && Date.now() - lastOk > KEEP_ON_ERROR) setLive(null);
       }
       if (alive) timer = setTimeout(tick, POLL_MS);
     };

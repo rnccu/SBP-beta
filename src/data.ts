@@ -10,7 +10,6 @@ export type Route = {
   /** 下山的行駛順序，即時動態排序用 */
   down: string[];
   turn: string;
-  stopNote?: string;
   times?: string[];
   isDemand?: boolean;
 };
@@ -38,7 +37,7 @@ export const BUS_DATA: Record<"weekday" | "weekend", Route[]> = {
     { id: "1", no: "1", name: "政大 1 路", dest: "往 好漢坡", stops: up(PATH_1), down: dn(PATH_1), turn: "好漢坡", isDemand: true },
     {
       id: "2", no: "2", name: "政大 2 路", dest: "往 六期運動場",
-      stops: up(PATH_2), down: dn(PATH_2), turn: "六期運動場", stopNote: RETURN_2,
+      stops: up(PATH_2), down: dn(PATH_2), turn: "六期運動場",
       times: ["07:30", "07:50", "08:20", "08:40", "09:20", "09:50", "10:20", "10:50", "11:20", "11:50", "12:20", "13:20", "13:50", "14:20", "14:50", "15:20", "15:50", "16:20", "16:50", "17:20", "17:50", "18:10", "19:10", "20:10", "21:30"],
     },
     {
@@ -51,7 +50,7 @@ export const BUS_DATA: Record<"weekday" | "weekend", Route[]> = {
   weekend: [
     {
       id: "2-WK", no: "2", name: "政大 2 路", dest: "往 六期運動場",
-      stops: up(PATH_2), down: dn(PATH_2), turn: "六期運動場", stopNote: RETURN_2,
+      stops: up(PATH_2), down: dn(PATH_2), turn: "六期運動場",
       times: ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"],
     },
     {

@@ -135,32 +135,20 @@ function marksOf(route: Route, loop: string[], buses: LiveBus[]): (Mark | undefi
 }
 
 /**
- * 路線列右側要顯示的車輛位置：有車停在起點（行政大樓）就顯示那輛，
- * 否則顯示最接近跑完一圈、回到行政大樓的那輛。停靠中顯示所在站，行駛中顯示「往」下一站。
+ * 路線列右側的去程／返程：以路線上進度最靠前（最接近跑完一圈）的那台車為準。
+ * 剛離開終點行政大樓的車不算（可能是收班回場或準備下一趟，資料分不出來）。
  */
-function leadOf(route: Route, loop: string[], buses: LiveBus[]): string | null {
-  const last = route.stops.length - 1;
+function legOf(route: Route, loop: string[], buses: LiveBus[]): "去程" | "返程" | null {
+  const last = route.stops.length - 1; // 折返站
   const cands = buses
     .map((b) => ({ b, p: posOf(route, b) }))
-    .filter(({ b, p }) => p >= 0 && (b.onStop || p + 1 < loop.length));
+    .filter(({ b, p }) => p >= 0 && (b.onStop || p < loop.length - 1));
   if (!cands.length) return null;
-  const lead =
-    cands.find(({ b, p }) => p === 0 && b.onStop) ??
-    cands.sort((x, y) => y.p - x.p || Number(y.b.onStop) - Number(x.b.onStop))[0];
-  const { b, p } = lead;
-  const at = b.onStop ? p : p + 1;
-  // 折返站：停在去程的折返站算去程，停在返程的折返站（1 路好漢坡有兩個站牌）算返程；行駛中往折返站算去程
-  const leg = at < last || (at === last && (!b.onStop || b.dir === "up")) ? "去程" : "返程";
-  return `${leg}：${b.onStop ? "" : "往"}${loop[at]}`;
-}
-
-function LeadBadge({ text, className }: { text: string; className?: string }) {
-  return (
-    <Badge variant="outline" size="lg" className={cn("rounded-sm border-current bg-transparent px-2 text-current dark:bg-transparent", className)}>
-      <span className="sr-only">公車位置 </span>
-      {text}
-    </Badge>
-  );
+  const { b, p } = cands.reduce((x, y) => (y.p > x.p || (y.p === x.p && y.b.onStop && !x.b.onStop) ? y : x));
+  // 停在折返站：去程的站牌算去程，返程的站牌（1 路好漢坡有兩個站牌）算返程；離開折返站就是返程
+  if (p < last) return "去程";
+  if (p > last) return "返程";
+  return b.onStop && b.dir === "up" ? "去程" : "返程";
 }
 
 export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Computed; open: boolean; now: number; buses?: LiveBus[] | null }) {
@@ -174,22 +162,24 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
 
   // 停靠站列出完整路線：去程接返程（返程第一站就是折返站，不重複）
   const loop = [...route.stops, ...route.down.slice(1)];
-  // 即時動態：收班時不顯示
-  const mine = !c.isClosed && buses ? buses.filter((b) => b.no === route.no) : null;
-  const marks = mine ? marksOf(route, loop, mine) : [];
-  const lead = mine ? leadOf(route, loop, mine) : null;
+  // 即時動態：班表上已收班，但車還在跑完最後一趟時照樣顯示
+  const mine = buses?.filter((b) => b.no === route.no) ?? [];
+  const running = mine.length > 0;
+  const marks = running ? marksOf(route, loop, mine) : [];
+  const leg = running ? legOf(route, loop, mine) : null;
 
-  // 有車在跑，或即將發車，整列標藍（是否展開由頁面決定）
-  const soon = !closed && (c.state === "soon" || (mine?.length ?? 0) > 0);
-  const sub = soon ? "text-primary-foreground/75" : "text-muted-foreground";
+  // 有車在跑一律標藍；沒有車時，即將發車也標藍（是否展開由頁面決定）
+  const blue = running || (!closed && c.state === "soon");
+  const muted = closed && !running;
+  const sub = blue ? "text-primary-foreground/75" : "text-muted-foreground";
 
   return (
     <AccordionItem
       value={route.id}
       className={cn(
         "border-border transition-colors duration-200",
-        soon && "border-white/25 bg-primary text-primary-foreground dark:border-white/25",
-        closed && "text-muted-foreground",
+        blue && "border-white/25 bg-primary text-primary-foreground dark:border-white/25",
+        muted && "text-muted-foreground",
       )}
     >
       <AccordionTrigger
@@ -198,19 +188,20 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
           "[&>[data-slot=accordion-indicator]]:translate-y-0",
         )}
       >
-        <RouteNo no={route.no} tone={closed ? "closed" : soon ? "reverse" : "solid"} />
+        <RouteNo no={route.no} tone={blue ? "reverse" : closed ? "closed" : "solid"} />
         <span className="grid min-w-0 flex-1 leading-snug">
           <span className={cn("whitespace-nowrap text-sm", sub)}>
             {route.name}
             {!closed && <>（{c.queue}）</>}
           </span>
           <span className="whitespace-nowrap text-lg font-bold">{route.dest}</span>
-          {/* 窄螢幕右側放不下，車輛位置改放在目的地下面 */}
-          {open && lead && <LeadBadge text={lead} className="mt-1 justify-self-start min-[420px]:hidden" />}
         </span>
         <span className="grid justify-items-end">
-          {open && lead ? (
-            <LeadBadge text={lead} className="hidden min-[420px]:inline-flex" />
+          {open && leg ? (
+            <Badge variant="outline" size="lg" className="rounded-sm border-current bg-transparent px-2 text-current dark:bg-transparent">
+              <span className="sr-only">目前班次 </span>
+              {leg}
+            </Badge>
           ) : (
             <span
               className={cn(
@@ -225,7 +216,7 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
         </span>
       </AccordionTrigger>
 
-      <AccordionPanel className={cn("grid gap-4 px-5 pb-5 text-base", soon ? "text-primary-foreground" : closed ? "text-muted-foreground" : "text-foreground")}>
+      <AccordionPanel className={cn("grid gap-4 px-5 pb-5 text-base", blue ? "text-primary-foreground" : muted ? "text-muted-foreground" : "text-foreground")}>
         <div>
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
             <span
@@ -249,7 +240,7 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
         </div>
 
         <div>
-          <div className={cn("mb-2 flex items-baseline border-b pb-1 text-[13px]", sub, soon ? "border-white/30" : "border-border")}>
+          <div className={cn("mb-2 flex items-baseline border-b pb-1 text-[13px]", sub, blue ? "border-white/30" : "border-border")}>
             <span id={`stops-${route.id}`}>停靠站</span>
             {mine && <span className="ms-auto">即時位置</span>}
           </div>
@@ -266,7 +257,7 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
                   <span aria-hidden="true" className={cn("w-5 shrink-0 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
                   {/* 窄螢幕放不下時，即時標示換到站名下一行 */}
                   <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                    <span className={cn("whitespace-nowrap", turn && "font-bold", turn && !soon && "text-brand-ink")}>{s}</span>
+                    <span className={cn("whitespace-nowrap", turn && "font-bold", turn && !blue && "text-brand-ink")}>{s}</span>
                     {turn && <span className="sr-only">（折返站）</span>}
                     {marks[i] && <Here mark={marks[i]!} />}
                   </span>
@@ -471,7 +462,8 @@ function useNow(override: Override) {
 export default function App() {
   const [override, setOverride] = useState<Override>({ on: false, mins: 720, weekend: false });
   const { now, isWeekend } = useNow(override);
-  const [manual, setManual] = useState<Record<string, boolean>>({});
+  // 使用者手動開合的紀錄，連同當時有沒有車；有車／沒車的狀態一變，就回到自動規則
+  const [manual, setManual] = useState<Record<string, { open: boolean; live: boolean }>>({});
   const [infoMode, setInfoMode] = useState<Mode | null>(null);
   const [infoOpen, setInfoOpen] = useState<string[]>([]);
   const [sectOpen, setSectOpen] = useState<string[]>([]);
@@ -484,9 +476,13 @@ export default function App() {
   const real = useLive(running.length > 0 && !override.on);
   const buses = override.on ? mockLive(computed.filter(({ c }) => !c.isClosed).map(({ r }) => r), now) : real?.buses ?? null;
 
-  // 有車在跑才自動展開；使用者手動開合過就照使用者的
-  const hasLive = (r: Route, c: Computed) => !c.isClosed && !!buses?.some((b) => b.no === r.no);
-  const openIds = computed.filter(({ r, c }) => manual[r.id] ?? hasLive(r, c)).map(({ r }) => r.id);
+  // 有車在跑才自動展開；使用者手動開合過，在有車／沒車的狀態改變前都照使用者的
+  const hasLive = (r: Route) => !!buses?.some((b) => b.no === r.no);
+  const isOpen = (r: Route) => {
+    const m = manual[r.id];
+    return m && m.live === hasLive(r) ? m.open : hasLive(r);
+  };
+  const openIds = computed.filter(({ r }) => isOpen(r)).map(({ r }) => r.id);
 
   const today: Mode = isWeekend ? "weekend" : "weekday";
   const mode = infoMode ?? today;
@@ -527,9 +523,8 @@ export default function App() {
             setManual((m) => {
               const next = { ...m };
               for (const { r } of computed) {
-                const wasOpen = openIds.includes(r.id);
-                const isOpen = v.includes(r.id);
-                if (wasOpen !== isOpen) next[r.id] = !isOpen;
+                const open = v.includes(r.id);
+                if (open !== openIds.includes(r.id)) next[r.id] = { open, live: hasLive(r) };
               }
               return next;
             });
