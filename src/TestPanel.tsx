@@ -26,7 +26,10 @@ export function TestPanel({
   return (
     <section aria-label="測試模式" className="mx-5 mb-8 grid gap-3 rounded-lg border border-dashed border-input p-4">
       <div className="flex items-center justify-between gap-3">
-        <b className="font-bold">測試模式</b>
+        <span className="grid">
+          <b className="font-bold">測試模式</b>
+          <span className="text-[13px] text-muted-foreground">即時位置為模擬資料</span>
+        </span>
         <Button
           variant={override.on ? "outline" : "default"}
           size="sm"
