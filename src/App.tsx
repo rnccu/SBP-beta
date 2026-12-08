@@ -68,7 +68,7 @@ export function RouteNo({ no, tone }: { no: string; tone: "solid" | "reverse" | 
 /* ---------- 即時班次 ---------- */
 
 export type Mark = "stop" | "arriving" | "soon";
-const MARK_TEXT: Record<Mark, string> = { stop: "停靠中", arriving: "進站中", soon: "即將進站" };
+const MARK_TEXT: Record<Mark, string> = { stop: "停靠中", arriving: "進站中", soon: "將進站" };
 const RANK: Record<Mark, number> = { soon: 1, arriving: 2, stop: 3 };
 
 /** 停靠站旁的即時位置標示 */
@@ -92,8 +92,8 @@ function posOf(route: Route, b: LiveBus) {
 
 /**
  * 停靠站旁的標示：
- * 車停在 A → A「停靠中」，B、C「即將進站」；車離開 A 往 B → B「進站中」，C「即將進站」。
- * 同一站有多種標示時，停靠中 > 進站中 > 即將進站。
+ * 車停在 A → A「停靠中」，B、C「將進站」；車離開 A 往 B → B「進站中」，C「將進站」。
+ * 同一站有多種標示時，停靠中 > 進站中 > 將進站。
  */
 function marksOf(route: Route, loop: string[], buses: LiveBus[]): (Mark | undefined)[] {
   const marks: (Mark | undefined)[] = [];
@@ -463,7 +463,13 @@ export default function App() {
 
   // 有路線營運時才抓即時動態；測試模式改用模擬位置，因為真實資料對不上測試時間
   const real = useLive(running.length > 0 && !override.on);
-  const buses = override.on ? mockLive(computed.filter(({ c }) => !c.isClosed).map(({ r }) => r), now) : real?.buses ?? null;
+  const fetched = override.on ? mockLive(computed.filter(({ c }) => !c.isClosed).map(({ r }) => r), now) : real?.buses ?? null;
+  // 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加
+  const parked: LiveBus[] = computed
+    .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= 3)
+    .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
+    .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true }));
+  const buses = fetched || parked.length ? [...(fetched ?? []), ...parked] : null;
 
   // 有車在跑才自動展開；使用者手動開合過，在有車／沒車的狀態改變前都照使用者的
   const hasLive = (r: Route) => !!buses?.some((b) => b.no === r.no);
