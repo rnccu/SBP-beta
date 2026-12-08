@@ -58,6 +58,28 @@ li .t{flex:1;white-space:nowrap}
 <div class="embla" id="embla"><div class="embla__container" id="slides"></div></div>
 <div class="dots" id="dots"></div>
 <p class="foot">示範資料：站名取自現有班表，位置標示為假資料。</p>
+<style>
+/* ── 圓角系統：同心 + 連續圓角（放在所有樣式之後以覆蓋原本的圓角）── */
+:root{
+  --k:1;            /* 連續圓角倍率，支援 squircle 時改 1.6 */
+  --min:6px;        /* 同心最小半徑 */
+  --r-card:31px;    /* 卡片外框：31 − 19 = 12，路線號碼方塊維持 12px 且同心 */
+  --pad-card:19px;  /* = 邊框 1 + padding-top 18（x 為 17，取較大的 y）；改卡片內距時要一起改 */
+  --r-control:10px; /* 按鈕類 */
+  --r-chip:4px;     /* 小標籤 */
+}
+@supports (corner-shape: squircle){
+  /* 半徑乘上 --k: 1.6，讓曲線長度接近 iOS 的 continuous corner */
+  :root{--k:1.6}
+  .card,.card .no,.tab,.badge{corner-shape:squircle}
+}
+.card{--r:var(--r-card);--pad:var(--pad-card);border-radius:calc(var(--r) * var(--k))}
+/* 第 1 層：--r、--pad 由 .card 繼承，不自我參照 */
+.card .no{border-radius:calc(max(var(--r) - var(--pad), var(--min)) * var(--k))}
+.tab{border-radius:calc(var(--r-control) * var(--k))}
+.badge{border-radius:calc(var(--r-chip) * var(--k))}
+/* .dot 維持 99px 膠囊，不加 corner-shape */
+</style>
 <script>
 const R=[
  {no:"1",dest:"往 好漢坡",next:"隨叫隨到",nl:"發車方式",
