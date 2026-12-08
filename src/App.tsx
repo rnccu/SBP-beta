@@ -72,9 +72,18 @@ const MARK_TEXT: Record<Mark, string> = { stop: "停靠中", arriving: "進站�
 const RANK: Record<Mark, number> = { soon: 1, arriving: 2, stop: 3 };
 
 /** 停靠站旁的即時位置標示 */
-export function Here({ mark, className }: { mark: Mark; className?: string }) {
+export function Here({ mark, near, className }: { mark: Mark; near?: boolean; className?: string }) {
   return (
-    <Badge variant="outline" size="sm" className={cn("self-center rounded-sm border-current bg-transparent px-1 text-current dark:bg-transparent", className)}>
+    <Badge
+      variant="outline"
+      size="sm"
+      className={cn(
+        "self-center rounded-sm border-current bg-transparent px-1 text-current dark:bg-transparent",
+        // 車輛最靠近的站：實心紅底白字（藍底上紅字對比不足，所以用填色）
+        near && "border-now bg-now text-white dark:bg-now",
+        className,
+      )}
+    >
       <span className="sr-only">公車</span>
       {MARK_TEXT[mark]}
     </Badge>
@@ -113,6 +122,18 @@ function marksOf(route: Route, loop: string[], buses: LiveBus[]): (Mark | undefi
     }
   }
   return marks;
+}
+
+/** 每台車最靠近的站：停在站上就是那一站，行駛中就是正要進的下一站。多台車各自標記 */
+function nearOf(route: Route, loop: string[], buses: LiveBus[]): Set<number> {
+  const near = new Set<number>();
+  for (const b of buses) {
+    const p = posOf(route, b);
+    if (p < 0) continue;
+    const i = b.onStop ? p : p + 1;
+    if (i < loop.length) near.add(i);
+  }
+  return near;
 }
 
 /**
@@ -157,6 +178,7 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
   const mine = buses?.filter((b) => b.no === route.no) ?? [];
   const running = mine.length > 0;
   const marks = running ? marksOf(route, loop, mine) : [];
+  const near = running ? nearOf(route, loop, mine) : new Set<number>();
   const leg = running ? legOf(route, loop, mine) : null;
 
   // 有車在跑一律標藍；沒有車時，有班表的路線即將發車也標藍（是否展開由頁面決定）。
@@ -246,9 +268,9 @@ export function RouteRow({ route, c, open, now, buses }: { route: Route; c: Comp
                   <span aria-hidden="true" className={cn("w-5 shrink-0 text-end font-sans text-xs tnum", sub)}>{i + 1}</span>
                   {/* 即時標示靠右對齊；窄螢幕放不下時換到站名下一行，同樣靠右 */}
                   <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                    <span className={cn("whitespace-nowrap", turn && "font-bold", turn && !blue && "text-brand-ink")}>{s}</span>
+                    <span className={cn("whitespace-nowrap", (turn || near.has(i)) && "font-bold", turn && !blue && "text-brand-ink")}>{s}</span>
                     {turn && <span className="sr-only">（折返站）</span>}
-                    {marks[i] && <Here mark={marks[i]!} className="ms-auto" />}
+                    {marks[i] && <Here mark={marks[i]!} near={near.has(i)} className="ms-auto" />}
                   </span>
                 </li>
               );
