@@ -32,7 +32,7 @@ header p{margin:4px 0 0;font-size:13px;color:var(--muted)}
 .embla__slide{flex:0 0 88%;min-width:0;padding-left:12px}
 .embla__slide:first-child{padding-left:20px}
 .embla__slide:last-child{margin-right:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px 20px;height:100%;will-change:transform,opacity;opacity:.55;transform:scale(.97)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 20px;height:100%;will-change:transform,opacity;opacity:.55;transform:scale(.97)}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .no{width:46px;height:46px;border-radius:12px;background:var(--blue);color:#fff;display:grid;place-items:center;font:700 24px var(--f)}
 .top b{display:block;font-size:17px}
@@ -63,7 +63,7 @@ li .t{flex:1;white-space:nowrap}
   --k:1;            /* 連續圓角倍率，支援 squircle 時改 1.6 */
   --min:6px;        /* 同心最小半徑 */
   --r-card:31px;    /* 卡片外框：31 − 19 = 12，路線號碼方塊維持 12px 且同心 */
-  --pad-card:19px;  /* = 邊框 1 + padding-top 18（x 為 17，取較大的 y）；改卡片內距時要一起改 */
+  --pad-card:19px;  /* = 邊框 1 + 內距 18（上與左右相同，才是完全同心）；改卡片內距時要一起改 */
   --r-control:10px; /* 按鈕類 */
   --r-chip:4px;     /* 小標籤 */
 }
