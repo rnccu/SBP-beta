@@ -55,3 +55,32 @@ export function locateOnce(): Promise<[number, number] | null> {
     );
   });
 }
+
+// ── 使用者的選擇（存在這台裝置的 localStorage，不上傳） ──
+// on：同意用定位，打開首頁時查一次；off：不用定位；null：還沒問過
+export type GeoPref = "on" | "off" | null;
+const GEO_KEY = "sbp.geo";
+const SEEN_KEY = "sbp.onboarded";
+
+const read = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const write = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* 無痕模式等不能寫入時就只在這次有效 */
+  }
+};
+
+export const getGeoPref = (): GeoPref => {
+  const v = read(GEO_KEY);
+  return v === "on" || v === "off" ? v : null;
+};
+export const setGeoPref = (v: "on" | "off") => write(GEO_KEY, v);
+export const hasSeenOnboarding = () => read(SEEN_KEY) === "1";
+export const markOnboardingSeen = () => write(SEEN_KEY, "1");

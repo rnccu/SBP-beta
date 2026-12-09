@@ -240,3 +240,11 @@
   }
 }
 
+
+/* Onboarding 換卡時的淡入 */
+@keyframes ob-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

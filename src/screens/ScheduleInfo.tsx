@@ -1,10 +1,17 @@
-// 班次資訊：平日／假日切換＋各路線的 busRouteInfo 卡（Figma 沒有獨立畫面，由 busRouteInfo 與 directionSegmentedControl 組成）
-import type { ReactNode } from "react";
+// 班表與規定（#info，舊網址 #ride 也到這裡）：規劃行程、第一次搭車時看的一頁。
+//   平日／假日切換 → 各路線班表卡（同路線頁那張，多列停靠站、標題連回路線頁）
+//   → 所有路線共通的乘車規定 → 定位與隱私 → 資料來源
+// 以前「班次資訊」「乘車資訊」分成兩頁、路線列表又各連一次，現在合成一頁。
+import { useEffect, useState, type ReactNode } from "react";
+import { LocateFixed } from "lucide-react";
 import { BusNavigationHeader } from "@/components/bus/BusNavigationHeader";
 import { BusRouteInfo } from "@/components/bus/BusRouteInfo";
+import { SectionTitle } from "@/components/bus/BusRouteList";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
 import { Phr } from "@/components/bus/Phr";
-import { HOLI, INFO, INFO_WK, MODE_NOTE, SOURCE_URL } from "@/data";
+import { RideRules, Sources } from "@/components/bus/RideRules";
+import { HOLI, INFO, INFO_WK, MODE_NOTE } from "@/data";
+import { getGeoPref, locateOnce, setGeoPref, type GeoPref } from "@/geo";
 
 export type Mode = "weekday" | "weekend";
 
@@ -13,15 +20,22 @@ type Props = {
   today: Mode;
   onMode: (m: Mode) => void;
   now: number;
+  /** 從舊網址 #ride 進來時直接捲到乘車規定 */
+  focus?: "rules";
+  onGuide: () => void;
   onBack: () => void;
   testSlot?: ReactNode;
 };
 
-export function ScheduleInfo({ mode, today, onMode, now, onBack, testSlot }: Props) {
+export function ScheduleInfo({ mode, today, onMode, now, focus, onGuide, onBack, testSlot }: Props) {
   const list = mode === "weekend" ? INFO_WK : INFO;
+  useEffect(() => {
+    if (focus) document.getElementById(`${focus}-title`)?.scrollIntoView();
+  }, [focus]);
+
   return (
     <>
-      <BusNavigationHeader title="班次資訊" onBack={onBack} />
+      <BusNavigationHeader title="班表與規定" onBack={onBack} />
       {testSlot}
       <main className="flex select-text flex-col gap-5 px-4 pb-4 pt-3">
         <DirectionSegmentedControl
@@ -42,24 +56,57 @@ export function ScheduleInfo({ mode, today, onMode, now, onBack, testSlot }: Pro
           )}
         </p>
         {list.map((r) => (
-          <BusRouteInfo key={r.id} r={r} now={now} live={mode === today} />
+          <BusRouteInfo key={r.id} r={r} now={now} live={mode === today} overview />
         ))}
-        <div className="grid gap-1 px-0.5 text-xs leading-[1.5] text-text-secondary">
-          <p>
-            資料來源：
-            <a className="font-medium text-text-primary underline underline-offset-4" href={SOURCE_URL} target="_blank" rel="noopener">
-              總務處公告（115-1）<span className="sr-only">（另開新視窗）</span>
-            </a>
-          </p>
-          <p>
-            即時位置：
-            <a className="font-medium text-text-primary underline underline-offset-4" href="https://data.taipei/" target="_blank" rel="noopener">
-              臺北市公車動態資訊（開放資料）<span className="sr-only">（另開新視窗）</span>
-            </a>
-            ，約有 1 分鐘延遲，僅供參考。
-          </p>
-        </div>
+
+        <section aria-labelledby="rules-title" className="flex scroll-mt-4 flex-col gap-3">
+          <SectionTitle id="rules-title">乘車規定</SectionTitle>
+          <RideRules />
+        </section>
+
+        <section aria-labelledby="geo-title" className="flex flex-col gap-3">
+          <SectionTitle id="geo-title">定位與隱私</SectionTitle>
+          <GeoCard onGuide={onGuide} />
+        </section>
+
+        <Sources />
       </main>
     </>
+  );
+}
+
+function GeoCard({ onGuide }: { onGuide: () => void }) {
+  const [pref, setPref] = useState<GeoPref>(getGeoPref);
+  const on = pref === "on";
+  const toggle = () => {
+    const next = on ? "off" : "on";
+    setGeoPref(next);
+    setPref(next);
+    // 開啟時順便查一次，讓瀏覽器在按下的當下跳出權限詢問
+    if (next === "on") void locateOnce();
+  };
+  return (
+    <div className="numo-card grid gap-3 px-5 py-5 text-sm leading-[1.6] text-text-secondary">
+      <p>
+        <Phr text="打開首頁時查一次你的位置，找出 150 公尺內最近的站牌：在藝文中心、自強十舍、山居學習中心、研創中心、六期運動場就打開返程，其他地方打開去程。位置只在這支手機上比對，不會上傳或儲存。" />
+      </p>
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 font-medium text-text-primary">
+          <LocateFixed className={on ? "size-4 text-primary" : "size-4 text-text-tertiary"} aria-hidden="true" />
+          {on ? "已開啟" : "未開啟"}
+        </span>
+        <button
+          type="button"
+          onClick={toggle}
+          className="cursor-pointer rounded-full border border-white bg-surface px-4 py-1.5 text-sm font-bold text-text-primary shadow-tag outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {on ? "關閉定位" : "開啟定位"}
+        </button>
+      </div>
+      {on && <p className="text-xs">如果之前在瀏覽器按過「不允許」，要到瀏覽器的網站設定裡開啟位置權限。</p>}
+      <button type="button" onClick={onGuide} className="w-fit cursor-pointer text-sm font-medium text-text-primary underline underline-offset-4">
+        重新看使用說明
+      </button>
+    </div>
   );
 }

@@ -1,20 +1,24 @@
-// Figma busRouteOneRealtime／Two／Three（1:2665、1:2683、1:2701）
-// 「即時動態回報」（擁擠度）需要使用者回報資料，本版不做；該位置改放這條路線的 busRouteInfo（班表、班距、規定），右上 ⓘ 捲到那裡。
-import { Info } from "lucide-react";
+// 路線頁（Figma busRouteOneRealtime／Two／Three）：一條路線的全部。
+//   上：這條路線現在的車（停靠站清單＋即時位置），第一站旁是下一班、站名下是排隊位置
+//   下：這條路線的班表卡（與「班表與規定」頁同一張，只是不重複列停靠站）
+// 今天不行駛的路線（假日 1 路）也有這一頁：說明今天不行駛，下面照樣給它行駛日的班表。
+import { Info, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BusNavigationHeader, GlassIconButton } from "@/components/bus/BusNavigationHeader";
 import { BusRouteInfo } from "@/components/bus/BusRouteInfo";
 import { SectionTitle } from "@/components/bus/BusRouteList";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
-import { StationListWithProgress, type Departure } from "@/components/bus/StationListWithProgress";
+import { StationListWithProgress } from "@/components/bus/StationListWithProgress";
+import { routeOn, routeStatus } from "@/components/bus/model";
 import { defaultDir, dirLabel, routeTitle, spotsOf, stopsOf, type Dir } from "@/components/bus/realtime";
-import { INFO, INFO_WK, type Route } from "@/data";
+import type { Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
 
 type Props = {
-  r: Route;
-  c: Computed;
+  no: string;
+  /** 今天有行駛時的資料；今天不行駛就是 undefined */
+  today?: { r: Route; c: Computed };
   now: number;
   isWeekend: boolean;
   buses: LiveBus[] | null;
@@ -22,29 +26,11 @@ type Props = {
   testSlot?: ReactNode;
 };
 
-function departureOf(r: Route, c: Computed, now: number): Departure {
-  if (r.isDemand) {
-    if (!c.isClosed) return { big: "機動發車" };
-    return { big: now < 450 ? "尚未營運" : "末班已過" };
-  }
-  if (c.isClosed || !c.bus) return { big: "末班已過" };
-  if (c.diff > 0 && c.diff <= 10) return { big: String(c.diff), small: "分後發車", sr: "下一班 " };
-  if (c.diff <= 0) return { big: "即將", small: "發車", sr: "下一班 " };
-  return { big: c.bus, small: "發車", sr: "下一班 " };
-}
-
-export function BusRouteRealtime({ r, c, now, isWeekend, buses, onBack, testSlot }: Props) {
-  const mine = buses?.filter((b) => b.no === r.no) ?? [];
-  const [dir, setDir] = useState<Dir>(() => defaultDir(r, buses));
-  const stops = stopsOf(r, dir);
-  const spots = spotsOf(r, dir, mine);
-  const info = (isWeekend ? INFO_WK : INFO).find((i) => (i.timesFrom ?? i.id) === r.id || i.id === r.id);
-  const title = routeTitle(r);
-
-  const sub = (i: number) => {
-    if (dir !== "up" || i !== 0 || c.isClosed) return null;
-    return <span className="truncate text-xs text-text-secondary">排{c.queue}</span>;
-  };
+export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, testSlot }: Props) {
+  const title = routeTitle({ no });
+  // 班表卡：今天有行駛就給今天的，否則給另一種日子的
+  const sched = routeOn(no, isWeekend) ?? routeOn(no, !isWeekend);
+  const scrollToInfo = () => document.getElementById("route-info")?.scrollIntoView({ behavior: "smooth" });
 
   return (
     <>
@@ -52,8 +38,8 @@ export function BusRouteRealtime({ r, c, now, isWeekend, buses, onBack, testSlot
         title={title}
         onBack={onBack}
         action={
-          info && (
-            <GlassIconButton label={`${title}班次資訊`} onClick={() => document.getElementById("route-info")?.scrollIntoView({ behavior: "smooth" })}>
+          sched && (
+            <GlassIconButton label={`${title}班表`} onClick={scrollToInfo}>
               <Info className="size-6" strokeWidth={2} aria-hidden="true" />
             </GlassIconButton>
           )
@@ -61,42 +47,75 @@ export function BusRouteRealtime({ r, c, now, isWeekend, buses, onBack, testSlot
       />
       {testSlot}
       <main className="flex flex-col gap-5 px-2.5 pb-4 pt-3">
-        <DirectionSegmentedControl
-          label="行駛方向"
-          value={dir}
-          onChange={setDir}
-          options={[
-            { value: "up", label: dirLabel(r, "up") },
-            { value: "down", label: dirLabel(r, "down") },
-          ]}
-        />
-        <h2 id="stops-title" className="sr-only">
-          {dirLabel(r, dir)}的停靠站與即時位置
-        </h2>
-        <StationListWithProgress
-          stops={stops}
-          spots={spots}
-          departure={dir === "up" ? departureOf(r, c, now) : undefined}
-          subOf={sub}
-          turnIndex={dir === "up" ? stops.length - 1 : 0}
-          labelledBy="stops-title"
-        />
-        <p className="px-1.5 text-xs leading-[1.5] text-text-secondary">
-          {!c.isClosed && c.later.length > 0 && (
-            <span className="block tnum">
-              行政大樓後續班次：<span className="font-medium text-text-primary">{c.later.join("、")}</span>
-            </span>
-          )}
-          {mine.length ? "即時位置約有 1 分鐘延遲，僅供參考。" : c.isClosed ? "目前沒有車在路線上。" : "目前沒有即時車輛位置，請依班表候車。"}
-        </p>
+        {today ? (
+          <Live today={today} now={now} buses={buses} />
+        ) : (
+          <p role="status" className="numo-card mx-1.5 px-5 py-4 text-sm leading-[1.6] text-text-secondary">
+            <span className="block text-title3 text-text-primary">{isWeekend ? "假日" : "平日"}不行駛</span>
+            {sched && `${sched.info.days} ${sched.info.hours[0]}–${sched.info.hours[1]} 行駛，班表如下。`}
+          </p>
+        )}
 
-        {info && (
+        {sched && (
           <div className="flex scroll-mt-4 flex-col gap-3 px-1.5" id="route-info">
-            <SectionTitle>路線資訊</SectionTitle>
-            <BusRouteInfo r={info} now={now} live headingLevel={3} />
+            <SectionTitle>班表</SectionTitle>
+            <BusRouteInfo r={sched.info} now={now} live={!!today} />
+            <a
+              href="#info"
+              className="flex items-center justify-between rounded-2xl px-1 py-2 text-sm font-medium text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {isWeekend ? "平日" : "假日"}班表、收費與搭乘規定
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </a>
           </div>
         )}
       </main>
+    </>
+  );
+}
+
+function Live({ today: { r, c }, now, buses }: { today: { r: Route; c: Computed }; now: number; buses: LiveBus[] | null }) {
+  const mine = buses?.filter((b) => b.no === r.no) ?? [];
+  const [dir, setDir] = useState<Dir>(() => defaultDir(r, buses));
+  const stops = stopsOf(r, dir);
+  const spots = spotsOf(r, dir, mine);
+  const st = routeStatus(r, c, now);
+
+  const sub = (i: number) => {
+    if (dir !== "up" || i !== 0 || !st.running) return null;
+    return <span className="truncate text-xs text-text-secondary">排{c.queue}</span>;
+  };
+
+  return (
+    <>
+      <DirectionSegmentedControl
+        label="行駛方向"
+        value={dir}
+        onChange={setDir}
+        options={[
+          { value: "up", label: dirLabel(r, "up") },
+          { value: "down", label: dirLabel(r, "down") },
+        ]}
+      />
+      <h2 id="stops-title" className="sr-only">
+        {dirLabel(r, dir)}的停靠站與即時位置
+      </h2>
+      <StationListWithProgress
+        stops={stops}
+        spots={spots}
+        departure={dir === "up" ? { big: st.big, small: st.small, sr: st.running ? "下一班 " : undefined } : undefined}
+        subOf={sub}
+        turnIndex={dir === "up" ? stops.length - 1 : 0}
+        labelledBy="stops-title"
+      />
+      <p className="px-1.5 text-xs leading-[1.5] text-text-secondary">
+        {st.running && c.later.length > 0 && (
+          <span className="block tnum">
+            行政大樓後續班次：<span className="font-medium text-text-primary">{c.later.join("、")}</span>
+          </span>
+        )}
+        {mine.length ? "即時位置約有 1 分鐘延遲，僅供參考。" : st.running ? "目前沒有即時車輛位置，請依班表候車。" : "目前沒有車在路線上。"}
+      </p>
     </>
   );
 }

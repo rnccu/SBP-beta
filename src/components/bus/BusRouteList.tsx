@@ -6,6 +6,8 @@ export type BusRouteListItem = {
   key: string;
   href: string;
   title: string;
+  /** 標題左邊的圖示（例如路線圓牌） */
+  lead?: ReactNode;
   /** 標題下的 busInfoTags */
   tags?: ReactNode;
   /** 給旁白的完整說明 */
@@ -24,9 +26,12 @@ export function BusRouteList({ items }: { items: BusRouteListItem[] }) {
               aria-label={it.label}
               className="flex min-h-[86px] items-center justify-between gap-3 rounded-2xl py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="flex min-w-0 flex-col items-start gap-1">
-                <span className="text-xl font-bold leading-[1.5] text-text-secondary">{it.title}</span>
-                {it.tags}
+              <span className="flex min-w-0 items-center gap-3">
+                {it.lead}
+                <span className="flex min-w-0 flex-col items-start gap-1">
+                  <span className="text-xl font-bold leading-[1.5] text-text-secondary">{it.title}</span>
+                  {it.tags}
+                </span>
               </span>
               <img src={chevronRight} alt="" width={28} height={28} className="shrink-0" />
             </a>

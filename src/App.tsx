@@ -1,5 +1,8 @@
 // 校園公車：Figma「Open NCCU iOS」版。
-// 畫面以網址 hash 切換：首頁（站點路線圖）、#route-2、#routes（路線列表）、#info、#ride，瀏覽器的上一頁與 iOS 的返回手勢都能用。
+// 畫面以網址 hash 切換，瀏覽器的上一頁與 iOS 的返回手勢都能用：
+//   首頁（站點路線圖）→ #route-1／2／3（路線頁）→ #info（班表與規定）
+//   舊網址：#routes、#stations 回首頁；#ride 到班表與規定的乘車規定；#route-2-WK 到 2 路
+// 第一次打開先顯示介紹（Onboarding）。
 // 時間、即時動態、測試模式的邏輯與舊版相同（舊版見 AppLegacy.tsx）。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BUS_DATA } from "./data";
@@ -7,16 +10,18 @@ import { compute, fmt } from "./logic";
 import { mockLive, useLive, type LiveBus } from "./live";
 import { TestPanel, type Override } from "./TestPanel";
 import { BusRouteRealtime } from "./screens/BusRouteRealtime";
-import { CampusBusHome } from "./screens/CampusBusHome";
-import { RideInfo } from "./screens/RideInfo";
+import { Onboarding } from "./screens/Onboarding";
+import { hasSeenOnboarding, markOnboardingSeen, setGeoPref } from "./geo";
 import { ScheduleInfo, type Mode } from "./screens/ScheduleInfo";
 import { StationsOverview } from "./screens/StationsOverview";
 
 const TEST_MODE = false || new URLSearchParams(location.search).has("test");
-// ?test=10:15 直接以該測試時間開啟（截圖、分享測試畫面用）；?test 不帶值則照舊從現在時間開始
+// 測試模式不擋介紹頁；?onboarding 強制顯示（截圖、討論用）
+const SHOW_ONBOARDING = new URLSearchParams(location.search).has("onboarding") || (!TEST_MODE && !hasSeenOnboarding());
+// ?test=10:15 直接以該測試時間開啟（加 &day=weekend 當作假日）（截圖、分享測試畫面用）；?test 不帶值則照舊從現在時間開始
 const TEST_AT = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get("test") ?? "");
 const INITIAL_OVERRIDE: Override = TEST_AT
-  ? { on: true, mins: Number(TEST_AT[1]) * 60 + Number(TEST_AT[2]), weekend: false }
+  ? { on: true, mins: Number(TEST_AT[1]) * 60 + Number(TEST_AT[2]), weekend: new URLSearchParams(location.search).get("day") === "weekend" }
   : { on: false, mins: 720, weekend: false };
 
 function useNow(override: Override) {
@@ -54,6 +59,12 @@ export default function App() {
   const { now, isWeekend } = useNow(override);
   const { hash, back } = useHash();
   const [infoMode, setInfoMode] = useState<Mode | null>(null);
+  const [guide, setGuide] = useState(SHOW_ONBOARDING);
+  const closeGuide = (geo?: "on" | "off") => {
+    markOnboardingSeen();
+    if (geo) setGeoPref(geo);
+    setGuide(false);
+  };
 
   const routes = isWeekend ? BUS_DATA.weekend : BUS_DATA.weekday;
   const computed = useMemo(() => routes.map((r) => ({ r, c: compute(r, isWeekend, now) })), [routes, isWeekend, now]);
@@ -76,7 +87,7 @@ export default function App() {
   useLayoutEffect(() => {
     scrollTo(0, 0);
     if (frame.current) frame.current.scrollTop = 0;
-  }, [hash]);
+  }, [hash, guide]);
 
   const testSlot = TEST_MODE || override.on ? (
     <div className="px-4 pt-4">
@@ -94,13 +105,15 @@ export default function App() {
   ) : null;
 
   let screen;
-  const routeMatch = hash.startsWith("route-") ? computed.find(({ r }) => r.id === hash.slice(6)) : undefined;
-  if (routeMatch) {
+  const routeNo = /^route-(\d+)/.exec(hash)?.[1];
+  if (guide) {
+    screen = <Onboarding onDone={closeGuide} />;
+  } else if (routeNo && routeNo in { 1: 1, 2: 1, 3: 1 }) {
     screen = (
       <BusRouteRealtime
-        key={routeMatch.r.id}
-        r={routeMatch.r}
-        c={routeMatch.c}
+        key={routeNo}
+        no={routeNo}
+        today={computed.find(({ r }) => r.no === routeNo)}
         now={now}
         isWeekend={isWeekend}
         buses={buses}
@@ -108,15 +121,21 @@ export default function App() {
         testSlot={testSlot}
       />
     );
-  } else if (hash === "info") {
-    screen = <ScheduleInfo mode={infoMode ?? today} today={today} onMode={setInfoMode} now={now} onBack={back} testSlot={testSlot} />;
-  } else if (hash === "routes") {
-    screen = <CampusBusHome computed={computed} isWeekend={isWeekend} now={now} buses={buses} running={running} onBack={back} testSlot={testSlot} />;
-  } else if (hash === "ride") {
-    screen = <RideInfo onBack={back} testSlot={testSlot} />;
+  } else if (hash === "info" || hash === "ride") {
+    screen = (
+      <ScheduleInfo
+        mode={infoMode ?? today}
+        today={today}
+        onMode={setInfoMode}
+        now={now}
+        focus={hash === "ride" ? "rules" : undefined}
+        onGuide={() => setGuide(true)}
+        onBack={back}
+        testSlot={testSlot}
+      />
+    );
   } else {
-    // 首頁：站點路線圖。也包含今天沒有行駛的路線（例如假日打開 #route-1）與舊網址 #stations
-    screen = <StationsOverview computed={computed} isWeekend={isWeekend} buses={buses} running={running} testSlot={testSlot} />;
+    screen = <StationsOverview computed={computed} isWeekend={isWeekend} now={now} buses={buses} onGuide={() => setGuide(true)} testSlot={testSlot} />;
   }
 
   // 寬度以 iPhone 15（393×852 pt）為基準。

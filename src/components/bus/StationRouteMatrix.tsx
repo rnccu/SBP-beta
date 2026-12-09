@@ -13,6 +13,8 @@ import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
 import { cn } from "@/lib/utils";
 import { groupSpots, MARK_TEXT, marksOf, spotsOf, stopsOf, type Dir, type Mark } from "./realtime";
+import { routeHref, routeStatus } from "./model";
+import { RouteBadge } from "./RouteBadge";
 
 const ROW = 52; // 每列高度
 const COL = 60; // 每條路線欄寬
@@ -24,19 +26,10 @@ type Props = {
   stations: string[];
   dir: Dir;
   buses: LiveBus[] | null;
+  now: number;
 };
 
-/** 欄首的短數字：幾分後發車；超過一小時改顯示時刻；1 路顯示班距 */
-function headLabel(r: Route, c: Computed): { text: string; sr: string } {
-  if (c.isClosed) return { text: "–", sr: "今日已收班或尚未營運" };
-  if (r.isDemand) return { text: "~5'", sr: "機動發車，約 5 到 8 分鐘一班" };
-  if (!c.bus) return { text: "–", sr: "末班已過" };
-  if (c.diff <= 0) return { text: "0'", sr: "即將發車" };
-  if (c.diff < 60) return { text: `${c.diff}'`, sr: `${c.diff} 分後發車` };
-  return { text: c.bus, sr: `${c.bus} 發車` };
-}
-
-export function StationRouteMatrix({ routes, stations, dir, buses }: Props) {
+export function StationRouteMatrix({ routes, stations, dir, buses, now }: Props) {
   const rowOf = (s: string) => stations.indexOf(s);
   const cols = routes.map(({ r, c }) => {
     const list = stopsOf(r, dir);
@@ -53,7 +46,7 @@ export function StationRouteMatrix({ routes, stations, dir, buses }: Props) {
     for (const g of groups) (g.onStop ? atStop : moving).set(rows[g.at], g.count);
     // 正在行駛的段：從本站到下一站
     const legs = groups.filter((g) => !g.onStop).map((g) => ({ from: rows[g.at], to: rows[g.at + 1], count: g.count }));
-    return { r, c, list, rows, state, atStop, moving, legs, live: spots.length > 0, head: headLabel(r, c) };
+    return { r, c, list, rows, state, atStop, moving, legs, live: spots.length > 0, head: routeStatus(r, c, now) };
   });
 
   const grid: CSSProperties = { gridTemplateColumns: `minmax(0,1fr) repeat(${routes.length}, ${COL}px)` };
@@ -65,18 +58,12 @@ export function StationRouteMatrix({ routes, stations, dir, buses }: Props) {
         <span aria-hidden="true" />
         {cols.map(({ r, head, live }) => (
             <span key={r.id} className="grid justify-items-center gap-1 pb-2">
-              <a
-                href={`#route-${r.id}`}
-                className={cn(
-                  "grid size-9 place-items-center rounded-full border border-white bg-surface text-base font-bold text-text-primary shadow-tag outline-none tnum focus-visible:ring-2 focus-visible:ring-ring",
-                  live && "bg-primary-pale",
-                )}
-              >
-                {r.no}
-                <span className="sr-only">路，{head.sr}，看詳細</span>
+              <a href={routeHref(r.no)} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <RouteBadge no={r.no} live={live} off={!head.running} />
+                <span className="sr-only">{r.no} 路，{head.sr}，看詳細</span>
               </a>
               <span aria-hidden="true" className="text-xs font-semibold leading-none text-text-secondary tnum">
-                {head.text}
+                {head.short}
               </span>
             </span>
         ))}
