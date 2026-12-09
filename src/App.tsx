@@ -1,5 +1,5 @@
 // 校園公車：Figma「Open NCCU iOS」版。
-// 畫面以網址 hash 切換（#route-2、#info、#ride），瀏覽器的上一頁與 iOS 的返回手勢都能用。
+// 畫面以網址 hash 切換（#route-2、#stations、#info、#ride），瀏覽器的上一頁與 iOS 的返回手勢都能用。
 // 時間、即時動態、測試模式的邏輯與舊版相同（舊版見 AppLegacy.tsx）。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BUS_DATA } from "./data";
@@ -10,8 +10,14 @@ import { BusRouteRealtime } from "./screens/BusRouteRealtime";
 import { CampusBusHome } from "./screens/CampusBusHome";
 import { RideInfo } from "./screens/RideInfo";
 import { ScheduleInfo, type Mode } from "./screens/ScheduleInfo";
+import { StationsOverview } from "./screens/StationsOverview";
 
 const TEST_MODE = false || new URLSearchParams(location.search).has("test");
+// ?test=10:15 直接以該測試時間開啟（截圖、分享測試畫面用）；?test 不帶值則照舊從現在時間開始
+const TEST_AT = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get("test") ?? "");
+const INITIAL_OVERRIDE: Override = TEST_AT
+  ? { on: true, mins: Number(TEST_AT[1]) * 60 + Number(TEST_AT[2]), weekend: false }
+  : { on: false, mins: 720, weekend: false };
 
 function useNow(override: Override) {
   const [tick, setTick] = useState(() => new Date());
@@ -44,7 +50,7 @@ function useHash() {
 }
 
 export default function App() {
-  const [override, setOverride] = useState<Override>({ on: false, mins: 720, weekend: false });
+  const [override, setOverride] = useState<Override>(INITIAL_OVERRIDE);
   const { now, isWeekend } = useNow(override);
   const { hash, back } = useHash();
   const [infoMode, setInfoMode] = useState<Mode | null>(null);
@@ -102,6 +108,8 @@ export default function App() {
     );
   } else if (hash === "info") {
     screen = <ScheduleInfo mode={infoMode ?? today} today={today} onMode={setInfoMode} now={now} onBack={back} testSlot={testSlot} />;
+  } else if (hash === "stations") {
+    screen = <StationsOverview computed={computed} isWeekend={isWeekend} buses={buses} running={running} onBack={back} testSlot={testSlot} />;
   } else if (hash === "ride") {
     screen = <RideInfo onBack={back} testSlot={testSlot} />;
   } else {

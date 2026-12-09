@@ -10,6 +10,7 @@ import { INFO, MODE_NOTE, type Route } from "@/data";
 import { toMins, type Computed } from "@/logic";
 import type { LiveBus } from "@/live";
 import logoLight from "@/assets/nccusa-logo-light.png";
+import chevronRight from "@/assets/bus/chevron-right.svg";
 
 type Props = {
   computed: { r: Route; c: Computed }[];
@@ -63,6 +64,17 @@ export function CampusBusHome({ computed, isWeekend, now, buses, running, testSl
       <BusNavigationHeader title="校園公車" />
       {testSlot}
       <main className="flex flex-col gap-5 p-4">
+        <a
+          href={`#stations`}
+          className="numo-card flex items-center justify-between gap-3 px-6 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="grid gap-0.5">
+            <span className="text-xl font-bold leading-[1.5] text-text-secondary">站點路線圖</span>
+            <span className="text-xs text-text-secondary">各站一次看三條路線的車在哪（試作）</span>
+          </span>
+          <img src={chevronRight} alt="" width={28} height={28} className="shrink-0" />
+        </a>
+
         <section aria-labelledby="realtime-title" className="flex flex-col gap-3">
           <SectionTitle
             id="realtime-title"

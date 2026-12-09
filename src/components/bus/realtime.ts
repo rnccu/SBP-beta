@@ -76,3 +76,24 @@ export function groupSpots(spots: BusSpot[]) {
   }
   return [...map.values()];
 }
+
+/**
+ * 站點總覽表格的列順序：把各路線在某方向的停靠站合併成一條。
+ * 以停靠站最多的路線為骨幹；其他路線多出的站，插在它在自己路線上「下一站」之前
+ * （沒有下一站就接在「上一站」之後），所以每條路線在表格裡都是由上往下行駛。
+ */
+export function mergedStops(routes: Route[], dir: Dir): string[] {
+  const lists = routes.map((r) => stopsOf(r, dir)).sort((a, b) => b.length - a.length);
+  const order = [...(lists[0] ?? [])];
+  for (const list of lists.slice(1)) {
+    list.forEach((s, i) => {
+      if (order.includes(s)) return;
+      const next = list.slice(i + 1).find((x) => order.includes(x));
+      const prev = list.slice(0, i).reverse().find((x) => order.includes(x));
+      if (next) order.splice(order.indexOf(next), 0, s);
+      else if (prev) order.splice(order.indexOf(prev) + 1, 0, s);
+      else order.push(s);
+    });
+  }
+  return order;
+}
