@@ -6,8 +6,6 @@
 // 用 gridColumn／gridRow 對齊到那條軸。旁白讀的是站點清單，每站列出各路線狀態（sr-only），覆蓋層對旁白隱藏。
 import type { CSSProperties } from "react";
 import busIcon from "@/assets/bus/bus.svg";
-import progressIng from "@/assets/bus/progress-ing.png";
-import stateAtStation from "@/assets/bus/state-at-station.svg";
 import type { Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
@@ -15,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { groupSpots, MARK_TEXT, marksOf, spotsOf, stopsOf, type Dir, type Mark } from "./realtime";
 import { routeHref, routeStatus } from "./model";
 import { RouteBadge } from "./RouteBadge";
+import { BusMarker, TrailLeg, useTracked, type Spot } from "./BusMarker";
+import { MOVE } from "./motion";
 
 const ROW = 52; // 每列高度
 const COL = 60; // 每條路線欄寬
@@ -27,9 +27,11 @@ type Props = {
   dir: Dir;
   buses: LiveBus[] | null;
   now: number;
+  /** 下方圖例；介紹頁自己有圖例所以關掉 */
+  legend?: boolean;
 };
 
-export function StationRouteMatrix({ routes, stations, dir, buses, now }: Props) {
+export function StationRouteMatrix({ routes, stations, dir, buses, now, legend = true }: Props) {
   const rowOf = (s: string) => stations.indexOf(s);
   const cols = routes.map(({ r, c }) => {
     const list = stopsOf(r, dir);
@@ -44,9 +46,7 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now }: Props)
     const moving = new Map<number, number>(); // 從第幾列出發 → 車數
     const atStop = new Map<number, number>();
     for (const g of groups) (g.onStop ? atStop : moving).set(rows[g.at], g.count);
-    // 正在行駛的段：從本站到下一站
-    const legs = groups.filter((g) => !g.onStop).map((g) => ({ from: rows[g.at], to: rows[g.at + 1], count: g.count }));
-    return { r, c, list, rows, state, atStop, moving, legs, live: spots.length > 0, head: routeStatus(r, c, now) };
+    return { r, c, list, rows, state, atStop, moving, groups, live: spots.length > 0, head: routeStatus(r, c, now) };
   });
 
   const grid: CSSProperties = { gridTemplateColumns: `minmax(0,1fr) repeat(${routes.length}, ${COL}px)` };
@@ -93,97 +93,66 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now }: Props)
         ))}
         </ol>
 
-        {/* 每條路線的軸線與車輛（覆蓋層） */}
-        {cols.map(({ r, c, rows, state, atStop, legs, live }, k) => {
-          const first = Math.min(...rows);
-          const last = Math.max(...rows);
-          const faded = !live;
-          return (
-            <div
-              key={r.id}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0"
-              style={{ gridColumn: `${k + 2} / span 1`, gridRow: `2 / span ${stations.length}`, height: stations.length * ROW }}
-            >
-              <div className={cn("absolute inset-0 transition-opacity", faded && (c.isClosed ? "opacity-35" : "opacity-60"))}>
-                {/* 軌道：起訖站之間，沒停的站只有線穿過 */}
-                <span
-                  className="absolute left-1/2 w-1 -translate-x-1/2 rounded-full bg-surface shadow-dimple"
-                  style={{ top: first * ROW + C, height: (last - first) * ROW }}
-                />
-                {/* 行駛中的段：綠色材質 */}
-                {legs.map((g) => (
-                  <LiveLeg key={`${g.from}`} top={g.from * ROW + C} height={(g.to - g.from) * ROW} count={g.count} />
-                ))}
-                {/* 站點 */}
-                {rows.map((row) => (
-                  <StationDot key={row} top={row * ROW + C} mark={state.get(row)} here={atStop.get(row) ?? 0} />
-                ))}
-              </div>
-            </div>
-          );
-        })}
+        {/* 每條路線的軸線與車輛（覆蓋層）。換方向時整條重建，車不會從另一個方向滑過來 */}
+        {cols.map(({ r, c, rows, state, groups, live }, k) => (
+          <div
+            key={`${r.id}-${dir}`}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0"
+            style={{ gridColumn: `${k + 2} / span 1`, gridRow: `2 / span ${stations.length}`, height: stations.length * ROW }}
+          >
+            <RouteRail rows={rows} state={state} groups={groups} faded={!live} closed={c.isClosed} />
+          </div>
+        ))}
       </div>
 
-      <Legend />
+      {legend && <Legend />}
     </div>
   );
 }
 
-function StationDot({ top, mark, here }: { top: number; mark?: Mark; here: number }) {
-  if (here > 0) {
-    // 停靠中：Figma 的發光綠點，外圈脈動
-    return (
-      <span className="absolute left-1/2 z-[2]" style={{ top: top - 10, width: 20, height: 20, marginLeft: -10 }}>
-        <span className="absolute inset-0 rounded-full bg-primary/50 motion-safe:animate-ping" />
-        <img src={stateAtStation} alt="" width={66.731} height={66.731} className="absolute max-w-none" style={{ left: -29.42, top: -29.42 }} />
-        {here > 1 && <Count n={here} />}
-      </span>
-    );
-  }
-  // 進站中：下一站淡綠實心點；其餘是內凹的一般站點（「將進站」不另外標示）
+/** 站的中心 y（以覆蓋層頂端為 0） */
+const yOf = (row: number) => row * ROW + C;
+
+/** 一條路線的軸線、站點、綠色路段與車 */
+function RouteRail({ rows, state, groups, faded, closed }: { rows: number[]; state: Map<number, Mark>; groups: Spot[]; faded: boolean; closed: boolean }) {
+  const buses = useTracked(groups);
+  const first = Math.min(...rows);
+  const last = Math.max(...rows);
+  return (
+    <div className={cn("absolute inset-0 transition-opacity", faded && (closed ? "opacity-35" : "opacity-60"))} style={{ transitionDuration: `${MOVE}ms` }}>
+      {/* 軌道：起訖站之間，沒停的站只有線穿過 */}
+      <span className="absolute left-1/2 w-1 -translate-x-1/2 rounded-full bg-surface shadow-dimple" style={{ top: yOf(first), height: (last - first) * ROW }} />
+      {/* 跟在車後的綠色路段：行駛中從出發站長到車的位置；到站後補滿整段再淡出 */}
+      {buses.map((b) => {
+        if (b.leaving) return null;
+        const from = b.onStop ? b.at - 1 : b.at;
+        if (from < 0) return null;
+        const top = yOf(rows[from]);
+        const length = b.onStop ? yOf(rows[b.at]) - top : ROW / 2;
+        return <TrailLeg key={`${b.id}-${from}`} top={top} length={length} fading={b.onStop} />;
+      })}
+      {/* 站點；行駛中時下一站是淡綠的「進站中」 */}
+      {rows.map((row) => (
+        <StationDot key={row} top={yOf(row)} mark={state.get(row)} />
+      ))}
+      {/* 車：停靠在站的中心；行駛中固定在離站後半列（跨過不停靠站的長段若放正中間，會壓在中間那站上） */}
+      {buses.map((b) => (
+        <BusMarker key={b.id} y={b.onStop ? yOf(rows[b.at]) : yOf(rows[b.at]) + ROW / 2} onStop={b.onStop} count={b.count} entering={b.entering} leaving={b.leaving} />
+      ))}
+    </div>
+  );
+}
+
+function StationDot({ top, mark }: { top: number; mark?: Mark }) {
   return (
     <span
       className={cn(
-        "absolute left-1/2 z-[1] rounded-full",
+        "absolute left-1/2 z-[1] rounded-full transition-[background-color,box-shadow]",
         mark === "arriving" ? "bg-primary-light shadow-[0_0_8px_var(--color-primary-light)]" : "bg-surface shadow-dimple",
       )}
-      style={{ top: top - DOT / 2, width: DOT, height: DOT, marginLeft: -DOT / 2 }}
+      style={{ top: top - DOT / 2, width: DOT, height: DOT, marginLeft: -DOT / 2, transitionDuration: `${MOVE}ms` }}
     />
-  );
-}
-
-/** 行駛中：該段線變綠，線上放公車圖示膠囊 */
-function LiveLeg({ top, height, count }: { top: number; height: number; count: number }) {
-  return (
-    <>
-      <span className="absolute left-1/2 z-[1] w-1 -translate-x-1/2 overflow-hidden rounded-[12px] shadow-rail" style={{ top, height }}>
-        <img
-          src={progressIng}
-          alt=""
-          width={36}
-          height={4}
-          className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 -rotate-90"
-          style={{ width: height, height: 4 }}
-        />
-      </span>
-      {/* 固定放在離站後半列：跨過不停靠站的長段（例如 2 路返程 研創中心→好漢坡）若放正中間，會壓在中間那站上，看起來像停在那站 */}
-      <span
-        className="absolute left-1/2 z-[3] grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white bg-surface px-1.5 py-1 shadow-bus-tag"
-        style={{ top: top + ROW / 2 }}
-      >
-        <img src={busIcon} alt="" width={12.5} height={12.5} />
-        {count > 1 && <Count n={count} />}
-      </span>
-    </>
-  );
-}
-
-function Count({ n }: { n: number }) {
-  return (
-    <span className="absolute -right-2.5 -top-2 z-[4] grid min-w-4 place-items-center rounded-full bg-text-primary px-1 text-[10px] font-bold leading-4 text-white tnum">
-      {n}
-    </span>
   );
 }
 

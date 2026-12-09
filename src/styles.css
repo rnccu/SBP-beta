@@ -263,3 +263,15 @@
     transform: scale(0.6);
   }
 }
+
+/* 路線圖上的車：配不到前一次位置時淡入、離開時淡出 */
+@keyframes bus-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bus-out {
+  to {
+    opacity: 0;
+  }
+}
