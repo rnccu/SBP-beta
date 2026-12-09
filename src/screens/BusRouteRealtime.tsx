@@ -24,13 +24,46 @@ type Props = {
   buses: LiveBus[] | null;
   onBack: () => void;
   testSlot?: ReactNode;
+  /** 寬螢幕首頁右欄：不要頁首，即時和班表在夠寬時左右並排 */
+  embedded?: boolean;
 };
 
-export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, testSlot }: Props) {
+export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, testSlot, embedded }: Props) {
   const title = routeTitle({ no });
   // 班表卡：今天有行駛就給今天的，否則給另一種日子的
   const sched = routeOn(no, isWeekend) ?? routeOn(no, !isWeekend);
   const scrollToInfo = () => document.getElementById("route-info")?.scrollIntoView({ behavior: "smooth" });
+
+  const notice = (
+    <p role="status" className="numo-card mx-1.5 px-5 py-4 text-sm leading-[1.6] text-text-secondary">
+      <span className="block text-title3 text-text-primary">{isWeekend ? "假日" : "平日"}不行駛</span>
+      {sched && `${sched.info.days} ${sched.info.hours[0]}–${sched.info.hours[1]} 行駛，班表如下。`}
+    </p>
+  );
+  const info = sched && (
+    <>
+      <BusRouteInfo r={sched.info} now={now} live={!!today} />
+      <a
+        href="#info"
+        className="flex items-center justify-between rounded-2xl px-1 py-2 text-sm font-medium text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {isWeekend ? "平日" : "假日"}班表、收費與搭乘規定
+        <ChevronRight className="size-4" aria-hidden="true" />
+      </a>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <section aria-labelledby="selected-title" className="flex flex-col gap-3">
+        <SectionTitle id="selected-title">{title}</SectionTitle>
+        <div className="grid items-start gap-5 min-[1200px]:grid-cols-2">
+          <div className="flex flex-col gap-4">{today ? <Live today={today} now={now} buses={buses} /> : notice}</div>
+          {sched && <div className="flex flex-col gap-3">{info}</div>}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -50,23 +83,13 @@ export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, tes
         {today ? (
           <Live today={today} now={now} buses={buses} />
         ) : (
-          <p role="status" className="numo-card mx-1.5 px-5 py-4 text-sm leading-[1.6] text-text-secondary">
-            <span className="block text-title3 text-text-primary">{isWeekend ? "假日" : "平日"}不行駛</span>
-            {sched && `${sched.info.days} ${sched.info.hours[0]}–${sched.info.hours[1]} 行駛，班表如下。`}
-          </p>
+          notice
         )}
 
         {sched && (
           <div className="flex scroll-mt-4 flex-col gap-3 px-1.5" id="route-info">
             <SectionTitle>班表</SectionTitle>
-            <BusRouteInfo r={sched.info} now={now} live={!!today} />
-            <a
-              href="#info"
-              className="flex items-center justify-between rounded-2xl px-1 py-2 text-sm font-medium text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {isWeekend ? "平日" : "假日"}班表、收費與搭乘規定
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </a>
+            {info}
           </div>
         )}
       </main>

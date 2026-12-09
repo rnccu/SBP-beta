@@ -55,19 +55,24 @@ export function ScheduleInfo({ mode, today, onMode, now, focus, onGuide, onBack,
             </>
           )}
         </p>
-        {list.map((r) => (
-          <BusRouteInfo key={r.id} r={r} now={now} live={mode === today} overview />
-        ))}
+        {/* 寬螢幕：班表卡兩張一排；乘車規定與定位並排 */}
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start">
+          {list.map((r) => (
+            <BusRouteInfo key={r.id} r={r} now={now} live={mode === today} overview />
+          ))}
+        </div>
 
-        <section aria-labelledby="rules-title" className="flex scroll-mt-4 flex-col gap-3">
-          <SectionTitle id="rules-title">乘車規定</SectionTitle>
-          <RideRules />
-        </section>
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start">
+          <section aria-labelledby="rules-title" className="flex scroll-mt-4 flex-col gap-3">
+            <SectionTitle id="rules-title">乘車規定</SectionTitle>
+            <RideRules />
+          </section>
 
-        <section aria-labelledby="geo-title" className="flex flex-col gap-3">
-          <SectionTitle id="geo-title">定位與隱私</SectionTitle>
-          <GeoCard onGuide={onGuide} />
-        </section>
+          <section aria-labelledby="geo-title" className="flex flex-col gap-3">
+            <SectionTitle id="geo-title">定位與隱私</SectionTitle>
+            <GeoCard onGuide={onGuide} />
+          </section>
+        </div>
 
         <Sources />
       </main>

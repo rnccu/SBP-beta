@@ -35,6 +35,19 @@ function useNow(override: Override) {
   return { now, isWeekend };
 }
 
+/** 寬螢幕（≥ 1024px）：首頁變雙欄，路線頁改成首頁右欄 */
+const WIDE = "(min-width: 1024px)";
+function useWide() {
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const m = matchMedia(WIDE);
+    const on = () => setWide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
 function useHash() {
   const [hash, setHash] = useState(() => location.hash.slice(1));
   // 這次開啟頁面後有沒有在站內換過畫面；有的話「返回」用瀏覽器上一頁，否則直接回首頁
@@ -58,6 +71,7 @@ export default function App() {
   const [override, setOverride] = useState<Override>(INITIAL_OVERRIDE);
   const { now, isWeekend } = useNow(override);
   const { hash, back } = useHash();
+  const wide = useWide();
   const [infoMode, setInfoMode] = useState<Mode | null>(null);
   const [guide, setGuide] = useState(SHOW_ONBOARDING);
   const closeGuide = (geo?: "on" | "off") => {
@@ -88,10 +102,20 @@ export default function App() {
 
   const today: Mode = isWeekend ? "weekend" : "weekday";
 
-  // 換畫面時回到頂端（手機是整頁捲動；桌機的手機框是框內捲動）
+  const routeNo = /^route-(\d+)/.exec(hash)?.[1];
+  const validRoute = routeNo && routeNo in { 1: 1, 2: 1, 3: 1 } ? routeNo : undefined;
+  // 寬螢幕上路線頁就是首頁的右欄：網址仍是 #route-N（可分享、可上一頁），畫面不換
+  const homeView = !guide && hash !== "info" && hash !== "ride" && (!validRoute || wide);
+  // 寬螢幕右欄選了哪條：網址指定的優先，其次是這次瀏覽選過的，都沒有就是「現在最快來的那條」
+  if (wide && validRoute) sessionStorage.setItem("sbp.route", validRoute);
+  const soonest = [...computed].filter(({ c }) => !c.isClosed).sort((a, b) => a.c.diff - b.c.diff)[0]?.r.no;
+  const selected = validRoute ?? sessionStorage.getItem("sbp.route") ?? soonest ?? "1";
+
+  // 換畫面時回到頂端；寬螢幕在首頁右欄切換路線不算換畫面
+  const screenKey = homeView ? "home" : `${hash}|${guide}`;
   useLayoutEffect(() => {
     scrollTo(0, 0);
-  }, [hash, guide]);
+  }, [screenKey]);
 
   const testSlot = TEST_MODE || override.on ? (
     <div className="px-4 pt-4">
@@ -109,15 +133,14 @@ export default function App() {
   ) : null;
 
   let screen;
-  const routeNo = /^route-(\d+)/.exec(hash)?.[1];
   if (guide) {
     screen = <Onboarding onDone={closeGuide} />;
-  } else if (routeNo && routeNo in { 1: 1, 2: 1, 3: 1 }) {
+  } else if (validRoute && !wide) {
     screen = (
       <BusRouteRealtime
-        key={routeNo}
-        no={routeNo}
-        today={computed.find(({ r }) => r.no === routeNo)}
+        key={validRoute}
+        no={validRoute}
+        today={computed.find(({ r }) => r.no === validRoute)}
         now={now}
         isWeekend={isWeekend}
         buses={buses}
@@ -139,14 +162,25 @@ export default function App() {
       />
     );
   } else {
-    screen = <StationsOverview computed={computed} isWeekend={isWeekend} now={now} buses={buses} testSlot={testSlot} />;
+    screen = (
+      <StationsOverview computed={computed} isWeekend={isWeekend} now={now} buses={buses} testSlot={testSlot} selected={wide ? selected : undefined} />
+    );
   }
 
-  // 自動適應：手機（360～430px）滿版；更寬的螢幕把單欄內容置中，最寬 560px，維持手機版的閱讀距離。
+  // 自動適應：手機（360～430px）滿版，版面不變。
+  //   平板直放（768～1023）：仍是單欄；首頁放寬到 720px，讓三張路線摘要能橫排
+  //   寬螢幕（≥ 1024）：首頁雙欄最寬 1280px；班表與規定雙欄最寬 1100px；介紹頁與其他頁維持 560px 置中
   // 左右與上下都留 safe area（瀏海、圓角、橫放時的側邊）
+  const width = guide
+    ? "max-w-[560px]"
+    : homeView
+      ? "max-w-[560px] md:max-w-[720px] lg:max-w-[1280px]"
+      : hash === "info" || hash === "ride"
+        ? "max-w-[560px] lg:max-w-[1100px]"
+        : "max-w-[560px]";
   return (
     <div className="min-h-dvh select-none">
-      <div className="mx-auto min-h-dvh w-full max-w-[560px] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]">
+      <div className={`mx-auto min-h-dvh w-full ${width} pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]`}>
         {screen}
       </div>
     </div>
