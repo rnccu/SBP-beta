@@ -16,13 +16,15 @@ import { mergedStops, routeTitle, type Dir } from "@/components/bus/realtime";
 import type { Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
-import { STOP_COORDS, dirForStop, getGeoPref, locateOnce, nearestStop } from "@/geo";
+import { MARK_METERS, STOP_COORDS, dirForStop, getGeoPref, locateOnce, nearestStop } from "@/geo";
 
 const params = new URLSearchParams(location.search);
 // ?dir=up／down 指定方向，優先於定位（截圖、討論用）
 const DIR_PARAM: Dir | null = params.get("dir") === "down" ? "down" : params.get("dir") === "up" ? "up" : null;
 // 測試模式下 ?at=站名 模擬「人在這一站」
 const AT_PARAM = params.has("test") ? params.get("at") : null;
+// 測試模式下 ?pos=緯度,經度 模擬一個實際位置（例如離校園很遠），走和真的定位一樣的判斷
+const POS_PARAM = params.has("test") ? /^(-?[\d.]+),(-?[\d.]+)$/.exec(params.get("pos") ?? "") : null;
 
 type Props = {
   computed: { r: Route; c: Computed }[];
@@ -38,20 +40,40 @@ export function StationsOverview({ computed, isWeekend, now, buses, testSlot, se
   const [dir, setDir] = useState<Dir>(DIR_PARAM ?? "up");
   // 依位置自動選了方向時記下站名，在切換器上顯示小定位圖示
   const [autoStop, setAutoStop] = useState<string | null>(null);
+  // 離你最近的站（300 公尺內），在路線圖上標出來；位置只在這支手機上算，不上傳也不儲存
+  const [here, setHere] = useState<string | null>(null);
   const manual = useRef(false);
   useEffect(() => {
-    if (DIR_PARAM) return;
     let alive = true;
-    const pick = (stop: string | null) => {
-      if (!alive || manual.current || !stop) return;
-      setDir(dirForStop(stop));
-      setAutoStop(stop);
+    // first：開頁那一次才自動選方向；之後回到畫面只更新「最近的站」，不在使用者眼前換方向
+    const apply = (pos: [number, number] | null, first: boolean) => {
+      if (!alive) return;
+      setHere(pos && nearestStop(pos, MARK_METERS));
+      const stop = pos && nearestStop(pos);
+      if (first && stop && !DIR_PARAM && !manual.current) {
+        setDir(dirForStop(stop));
+        setAutoStop(stop);
+      }
     };
-    if (AT_PARAM) pick(AT_PARAM in STOP_COORDS ? AT_PARAM : null);
-    // 只有在介紹頁（或班表與規定頁）同意過定位才查位置
-    else if (getGeoPref() === "on") locateOnce().then((pos) => pick(pos && nearestStop(pos)));
+    if (AT_PARAM) {
+      const pos = STOP_COORDS[AT_PARAM] ?? null;
+      apply(pos, true);
+      return;
+    }
+    if (POS_PARAM) {
+      apply([Number(POS_PARAM[1]), Number(POS_PARAM[2])], true);
+      return;
+    }
+    // 只有在介紹頁（或班表與規定頁）同意過定位才查位置；拒絕、不支援、逾時都只是不標示
+    if (getGeoPref() !== "on") return;
+    locateOnce().then((pos) => apply(pos, true));
+    const onShow = () => {
+      if (!document.hidden && getGeoPref() === "on") locateOnce().then((pos) => apply(pos, false));
+    };
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, []);
   const choose = (d: Dir) => {
@@ -116,7 +138,7 @@ export function StationsOverview({ computed, isWeekend, now, buses, testSlot, se
             ) : null
           }
         />
-        <StationRouteMatrix routes={computed} stations={stations} dir={dir} buses={buses} now={now} />
+        <StationRouteMatrix routes={computed} stations={stations} dir={dir} buses={buses} now={now} here={here} />
         </div>
 
         <div className="flex flex-col gap-4">

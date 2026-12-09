@@ -1,20 +1,32 @@
 // 依使用者位置決定首頁預設打開去程或返程。
 //
-// 站牌座標來源：OpenStreetMap 的 bus_stop 節點（© OpenStreetMap contributors，ODbL），2026-12-09 以 Overpass API 查詢。
-// 同名站有兩個站牌（兩側）時取平均。自強一二三舍在 OSM 沒有同名站牌，暫用最近的「大草坪(自強宿舍)」站牌，之後可以實地校正。
+// 也用來在路線圖上標出「離你最近的站」。
+//
+// 站牌座標來源：
+// - 行政大樓、百年樓、山居學習中心、自強十舍、研創中心、六期運動場：Sami 提供（2026-12-09，實地座標）
+// - 藝文中心、好漢坡：OpenStreetMap 的 bus_stop 節點（© OpenStreetMap contributors，ODbL），2026-12-09 以 Overpass API 查詢；同名站有兩個站牌時取平均
+// - 自強一二三舍：OSM 沒有同名站牌，暫用最近的「大草坪(自強宿舍)」站牌，之後可以實地校正
 import type { Dir } from "@/components/bus/realtime";
 
 export const STOP_COORDS: Record<string, [lat: number, lon: number]> = {
-  行政大樓: [24.98589, 121.57537],
-  百年樓: [24.98214, 121.57312],
+  行政大樓: [24.986389, 121.574778],
+  百年樓: [24.9825, 121.573417],
   藝文中心: [24.98131, 121.57204],
   好漢坡: [24.98035, 121.5704],
   自強一二三舍: [24.97839, 121.574],
-  山居學習中心: [24.97944, 121.57085],
-  自強十舍: [24.98, 121.57171],
-  研創中心: [24.97979, 121.57465],
-  六期運動場: [24.98004, 121.57786],
+  山居學習中心: [24.979472, 121.570694],
+  自強十舍: [24.98, 121.57175],
+  研創中心: [24.979778, 121.5745],
+  六期運動場: [24.979972, 121.577167],
 };
+
+/** Sami 提供、但不是現有站名的座標：先記下來不使用（國際大樓離藝文中心的 OSM 站牌約 25 公尺，待確認是不是同一站） */
+export const EXTRA_COORDS: Record<string, [lat: number, lon: number]> = {
+  國際大樓: [24.981417, 121.57225],
+};
+
+/** 路線圖上標「離你最近的站」的距離上限；再遠就當作不在校園的站附近，不標 */
+export const MARK_METERS = 300;
 
 /** 離最近站牌多遠以內才算「在這一站」 */
 export const NEAR_METERS = 150;
@@ -29,15 +41,15 @@ function meters([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) 
   return Math.hypot(x, y) * 6371000;
 }
 
-/** 最近的站，超過 NEAR_METERS 就回傳 null */
-export function nearestStop(pos: [number, number]): string | null {
+/** 最近的站，超過 max（預設 NEAR_METERS，自動選方向用）就回傳 null */
+export function nearestStop(pos: [number, number], max = NEAR_METERS): string | null {
   let best: string | null = null;
   let bestD = Infinity;
   for (const [name, c] of Object.entries(STOP_COORDS)) {
     const d = meters(pos, c);
     if (d < bestD) [best, bestD] = [name, d];
   }
-  return bestD <= NEAR_METERS ? best : null;
+  return bestD <= max ? best : null;
 }
 
 export function dirForStop(stop: string | null): Dir {

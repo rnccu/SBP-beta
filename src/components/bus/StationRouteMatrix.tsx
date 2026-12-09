@@ -5,6 +5,7 @@
 // 版面：CSS grid 只用來定位（每列等高 ROW）；每條路線的軸線與標示畫在一個絕對定位的覆蓋層，
 // 用 gridColumn／gridRow 對齊到那條軸。旁白讀的是站點清單，每站列出各路線狀態（sr-only），覆蓋層對旁白隱藏。
 import type { CSSProperties } from "react";
+import { MapPin } from "lucide-react";
 import busIcon from "@/assets/bus/bus.svg";
 import type { Route } from "@/data";
 import type { Computed } from "@/logic";
@@ -29,9 +30,11 @@ type Props = {
   now: number;
   /** 下方圖例；介紹頁自己有圖例所以關掉 */
   legend?: boolean;
+  /** 離使用者最近的站（有同意定位、且在 300 公尺內才有） */
+  here?: string | null;
 };
 
-export function StationRouteMatrix({ routes, stations, dir, buses, now, legend = true }: Props) {
+export function StationRouteMatrix({ routes, stations, dir, buses, now, legend = true, here }: Props) {
   const rowOf = (s: string) => stations.indexOf(s);
   const cols = routes.map(({ r, c }) => {
     const list = stopsOf(r, dir);
@@ -73,7 +76,17 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
         {stations.map((s, i) => (
           <li key={s} className="contents">
             <span className="flex items-center ps-1 pe-2 text-sm font-bold leading-tight text-text-primary" style={{ gridRow: i + 2, gridColumn: 1, height: ROW }}>
-              <span className="line-clamp-2">{s}</span>
+              {s === here ? (
+                // 離你最近的站：站名本身變成綠底標籤＋定位圖示。標在站名（左邊），不碰路線軸上的圓點，
+                // 所以不會和車的狀態（發光點、綠色路段、進站淡綠點）搞混
+                <span className="-ms-1 inline-flex min-w-0 items-center gap-1 rounded-full bg-primary-pale py-1 pe-2.5 ps-1.5 text-text-primary shadow-[inset_0_0_0_1.5px_var(--color-primary)]">
+                  <MapPin aria-hidden="true" className="size-3.5 shrink-0 fill-primary text-text-primary" strokeWidth={2.25} />
+                  <span className="line-clamp-2">{s}</span>
+                  <span className="sr-only">（離你最近的站）</span>
+                </span>
+              ) : (
+                <span className="line-clamp-2">{s}</span>
+              )}
             </span>
             {cols.map(({ r, list, state, atStop, moving }) => {
               const served = list.includes(s);
@@ -106,7 +119,7 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
         ))}
       </div>
 
-      {legend && <Legend />}
+      {legend && <Legend here={!!here} />}
     </div>
   );
 }
@@ -158,10 +171,18 @@ function StationDot({ top, mark }: { top: number; mark?: Mark }) {
 }
 
 /** 圖例：唯一的說明文字，放在路線圖下方 */
-function Legend() {
+function Legend({ here }: { here: boolean }) {
   const item = "flex items-center gap-1.5";
   return (
     <ul role="list" aria-hidden="true" className="mt-4 flex flex-wrap gap-x-3.5 gap-y-1.5 px-1 text-[11px] text-text-secondary">
+      {here && (
+        <li className={item}>
+          <span className="grid size-4 place-items-center rounded-full bg-primary-pale shadow-[inset_0_0_0_1.5px_var(--color-primary)]">
+            <MapPin className="size-2.5 fill-primary text-text-primary" strokeWidth={2.5} />
+          </span>
+          離你最近的站
+        </li>
+      )}
       <li className={item}>
         <span className="size-3.5 rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" />
         停靠中
