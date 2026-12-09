@@ -89,10 +89,8 @@ export default function App() {
   const today: Mode = isWeekend ? "weekend" : "weekday";
 
   // 換畫面時回到頂端（手機是整頁捲動；桌機的手機框是框內捲動）
-  const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     scrollTo(0, 0);
-    if (frame.current) frame.current.scrollTop = 0;
   }, [hash, guide]);
 
   const testSlot = TEST_MODE || override.on ? (
@@ -144,17 +142,13 @@ export default function App() {
     screen = <StationsOverview computed={computed} isWeekend={isWeekend} now={now} buses={buses} testSlot={testSlot} />;
   }
 
-  // 寬度以 iPhone 15（393×852 pt）為基準。
-  // 手機（≤ 430px）全螢幕；桌機把整個 App 放進 393×852 的手機框，框內捲動，方便測試與討論。
+  // 自動適應：手機（360～430px）滿版；更寬的螢幕把單欄內容置中，最寬 560px，維持手機版的閱讀距離。
+  // 左右與上下都留 safe area（瀏海、圓角、橫放時的側邊）
   return (
-    <div className="min-h-dvh select-none min-[431px]:grid min-[431px]:place-items-center min-[431px]:bg-placeholder/40 min-[431px]:py-8">
-      <div
-        ref={frame}
-        className="min-h-dvh pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] min-[431px]:h-[852px] min-[431px]:min-h-0 min-[431px]:w-[393px] min-[431px]:overflow-y-auto min-[431px]:overscroll-contain min-[431px]:rounded-[55px] min-[431px]:ring-[6px] min-[431px]:ring-text-primary min-[431px]:bg-background min-[431px]:shadow-popup min-[431px]:[scrollbar-width:none]"
-      >
+    <div className="min-h-dvh select-none">
+      <div className="mx-auto min-h-dvh w-full max-w-[560px] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]">
         {screen}
       </div>
-      <p aria-hidden="true" className="hidden pt-3 text-xs text-text-secondary tnum min-[431px]:block">iPhone 15・393 × 852 pt</p>
     </div>
   );
 }

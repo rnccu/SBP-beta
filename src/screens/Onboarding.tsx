@@ -74,10 +74,11 @@ export function Onboarding({ onDone }: Props) {
   const card = cards[step];
 
   return (
-    // 高度用 svh（扣掉 Safari 網址列後的可視高度）；桌機手機框裡用框的高度。按鈕固定在底部，插圖區吃剩下的空間
+    // 高度用 svh（扣掉 Safari 網址列後的可視高度），按鈕固定在底部，插圖區吃剩下的空間。
+    // App 外層已處理 safe area，這裡不重複加；桌機同樣在 560px 的欄內置中
     <main
       aria-labelledby="ob-title"
-      className="flex h-[100svh] flex-col overflow-hidden px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(.75rem,env(safe-area-inset-top))] min-[431px]:h-full"
+      className="flex h-[calc(100svh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[520px] flex-col overflow-hidden px-6 pb-5 pt-3"
     >
       <div className="flex h-10 shrink-0 justify-end">
         {!last && (

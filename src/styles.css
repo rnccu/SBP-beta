@@ -181,7 +181,9 @@
   background-color: var(--figma-surface);
   border: 1px solid var(--figma-white);
   border-radius: var(--radius-card);
-  filter: drop-shadow(0 2px 10px #00000040);
+  /* 原本用 filter: drop-shadow：整張卡片要離屏重繪，Safari 在旁邊有持續動畫時會讓沒被提升圖層的卡片陰影閃爍。
+     卡片是不透明圓角矩形，box-shadow 外觀相同（drop-shadow 的模糊值是標準差，box-shadow 是兩倍），且不需離屏重繪 */
+  box-shadow: 0 2px 20px #00000040;
 }
 @utility glass-button {
   display: grid;
