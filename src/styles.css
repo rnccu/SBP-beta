@@ -248,3 +248,18 @@
     transform: translateY(8px);
   }
 }
+
+/* Onboarding 圖示輕微浮動 */
+@keyframes ob-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* Onboarding logo 進場：放大彈出 */
+@keyframes ob-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}

@@ -1,11 +1,11 @@
 // 第一次打開時的介紹：三張卡，最後一張說明為什麼用定位，按「允許定位」才會跳出瀏覽器的權限詢問。
 // 看過後記在這台裝置（localStorage）；首頁右上的 ⓘ、班表與規定頁的「定位與隱私」都能再打開。
 import { LocateFixed } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import busIcon from "@/assets/bus/bus.svg";
 import stateAtStation from "@/assets/bus/state-at-station.svg";
+import logo from "@/assets/logo-buswhere.svg";
 import { Phr } from "@/components/bus/Phr";
-import { RouteBadge } from "@/components/bus/RouteBadge";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -22,7 +22,14 @@ export function Onboarding({ onDone }: Props) {
   const [step, setStep] = useState(() => Math.min(2, Math.max(0, (Number(new URLSearchParams(location.search).get("onboarding")) || 1) - 1)));
   const cards: { art: ReactNode; title: string; body: ReactNode }[] = [
     {
-      art: <MiniMap />,
+      art: (
+        <div className="grid justify-items-center gap-5">
+          <span className="motion-safe:animate-[ob-pop_.6s_cubic-bezier(.34,1.56,.64,1)_both]">
+            <img src={logo} alt="" width={132} height={132} className="motion-safe:animate-[ob-float_3.2s_ease-in-out_.6s_infinite]" />
+          </span>
+          <Ride axis="x" stops={4} gap={72} />
+        </div>
+      ),
       title: "校車在哪裡？",
       body: (
         <>
@@ -45,8 +52,9 @@ export function Onboarding({ onDone }: Props) {
     },
     {
       art: (
-        <span className="grid size-28 place-items-center rounded-full bg-surface shadow-crater">
-          <LocateFixed className="size-12 text-primary" strokeWidth={2} aria-hidden="true" />
+        <span className="relative grid size-28 place-items-center rounded-full bg-surface shadow-crater">
+          <span className="absolute inset-6 rounded-full bg-primary/25 motion-safe:animate-ping" />
+          <LocateFixed className="relative size-12 text-primary motion-safe:animate-[ob-float_3.2s_ease-in-out_infinite]" strokeWidth={2} aria-hidden="true" />
         </span>
       ),
       title: "用位置幫你選方向",
@@ -122,68 +130,121 @@ function Point({ children }: { children: ReactNode }) {
   );
 }
 
-/** 第一張：縮小版的站點路線圖 */
-function MiniMap() {
-  const rail = "absolute left-1/2 w-1 -translate-x-1/2 rounded-full bg-surface shadow-dimple";
-  const dot = "absolute left-1/2 size-3 -translate-x-1/2 rounded-full bg-surface shadow-dimple";
+// ── 動效：一台車沿路線開，停站（發光點）→ 在路上（公車圖示，該段變綠、下一站淡綠）→ 停下一站，循環 ──
+// 系統設定「減少動態效果」時停在第一個狀態不動。
+
+type Phase = { kind: "stop" | "move"; at: number };
+
+function phasesOf(stops: number): Phase[] {
+  const out: Phase[] = [];
+  for (let i = 0; i < stops; i++) {
+    out.push({ kind: "stop", at: i });
+    if (i < stops - 1) out.push({ kind: "move", at: i });
+  }
+  return out;
+}
+
+/** 每 ms 毫秒前進一格；回傳目前格數與第幾輪（換輪時車直接回到起點，不倒著滑回去） */
+function useCycle(len: number, ms: number) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setN((x) => x + 1), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return { i: n % len, loop: Math.floor(n / len) };
+}
+
+function Ride({ axis, stops, gap, onPhase }: { axis: "x" | "y"; stops: number; gap: number; onPhase?: (p: Phase) => void }) {
+  const phases = phasesOf(stops);
+  const { i, loop } = useCycle(phases.length, 1100);
+  const p = phases[i];
+  useEffect(() => onPhase?.(p), [i]);
+  const len = (stops - 1) * gap;
+  // 沿著軸的位置 → 樣式
+  const at = (v: number): CSSProperties => (axis === "x" ? { left: v, top: "50%" } : { top: v, left: "50%" });
+  const busPos = p.kind === "stop" ? p.at * gap : p.at * gap + gap / 2;
+  const box: CSSProperties = axis === "x" ? { width: len, height: 28 } : { width: 28, height: len };
+  const center = "absolute -translate-x-1/2 -translate-y-1/2";
+
   return (
-    <div className="numo-card flex gap-5 px-7 pb-5 pt-4">
-      {[
-        { no: "1", h: 2, glow: 0 },
-        { no: "2", h: 4, bus: 1.5 },
-        { no: "3", h: 3, glow: 2 },
-      ].map((c) => (
-        <div key={c.no} className="grid justify-items-center gap-2">
-          <RouteBadge no={c.no} size="sm" live />
-          <div className="relative w-6" style={{ height: 4 * 34 }}>
-            <span className={rail} style={{ top: 6, height: c.h * 34 }} />
-            {Array.from({ length: c.h + 1 }, (_, i) => (
-              <span key={i} className={dot} style={{ top: i * 34 }} />
-            ))}
-            {c.glow !== undefined && (
-              <img src={stateAtStation} alt="" className="absolute left-1/2 max-w-none -translate-x-1/2" style={{ top: c.glow * 34 - 27, width: 66 }} />
-            )}
-            {c.bus !== undefined && (
-              <span className="absolute left-1/2 grid -translate-x-1/2 place-items-center rounded-full border border-white bg-surface px-1.5 py-1 shadow-bus-tag" style={{ top: c.bus * 34 - 6 }}>
-                <img src={busIcon} alt="" width={14} height={14} />
-              </span>
-            )}
-          </div>
-        </div>
+    <div className="relative" style={box}>
+      {/* 軌道 */}
+      <span className={cn("absolute rounded-full bg-surface shadow-dimple", axis === "x" ? "inset-x-0 top-1/2 h-1 -translate-y-1/2" : "inset-y-0 left-1/2 w-1 -translate-x-1/2")} />
+      {/* 行駛中的段變綠 */}
+      {p.kind === "move" && (
+        <span
+          key={`leg-${loop}-${i}`}
+          className={cn("absolute rounded-full bg-primary motion-safe:animate-[ob-in_.3s_ease-out]", axis === "x" ? "top-1/2 h-1 -translate-y-1/2" : "left-1/2 w-1 -translate-x-1/2")}
+          style={axis === "x" ? { left: p.at * gap, width: gap } : { top: p.at * gap, height: gap }}
+        />
+      )}
+      {/* 站點；行駛中時下一站是淡綠的「進站中」 */}
+      {Array.from({ length: stops }, (_, k) => (
+        <span
+          key={k}
+          className={cn(
+            center,
+            "size-3.5 rounded-full transition-colors duration-500",
+            p.kind === "move" && k === p.at + 1 ? "bg-primary-light shadow-[0_0_8px_var(--color-primary-light)]" : "bg-surface shadow-dimple",
+          )}
+          style={at(k * gap)}
+        />
       ))}
+      {/* 車：停站時是發光點，在路上是公車圖示 */}
+      <span
+        key={`bus-${loop}`}
+        className={cn(center, "z-[2] grid place-items-center", loop > 0 || i > 0 ? "transition-[left,top] duration-700 ease-in-out" : "")}
+        style={at(busPos)}
+      >
+        {p.kind === "stop" ? (
+          <span className="relative grid size-5 place-items-center">
+            <span className="absolute inset-0 rounded-full bg-primary/50 motion-safe:animate-ping" />
+            <img src={stateAtStation} alt="" className="absolute max-w-none" style={{ width: 66, left: -23, top: -23 }} />
+          </span>
+        ) : (
+          <span className="grid place-items-center rounded-full border border-white bg-surface px-1.5 py-1 shadow-bus-tag">
+            <img src={busIcon} alt="" width={14} height={14} />
+          </span>
+        )}
+      </span>
     </div>
   );
 }
 
-/** 第二張：圖例放大版 */
+/** 第二張：左邊一條會動的路線，右邊圖例跟著亮起目前的狀態 */
 function Legend() {
-  const row = "flex items-center gap-4 text-start";
+  const [p, setP] = useState<Phase>({ kind: "stop", at: 0 });
+  const row = (on: boolean) => cn("flex items-center gap-4 text-start transition-opacity duration-300", on ? "opacity-100" : "opacity-40");
   return (
-    <ul role="list" className="numo-card grid gap-4 px-6 py-5 text-base text-text-primary">
-      <li className={row}>
-        <span className="grid w-8 place-items-center">
-          <span className="size-5 rounded-full bg-primary shadow-[0_0_10px_var(--color-primary)]" />
-        </span>
-        停在這一站
-      </li>
-      <li className={row}>
-        <span className="grid w-8 place-items-center">
-          <span className="grid place-items-center rounded-full border border-white bg-surface px-1.5 py-1 shadow-bus-tag">
-            <img src={busIcon} alt="" width={14} height={14} />
+    <div className="numo-card flex items-center gap-6 py-5 pe-6 ps-5">
+      <Ride axis="y" stops={3} gap={64} onPhase={setP} />
+      <ul role="list" className="grid gap-4 text-base text-text-primary">
+        <li className={row(p.kind === "stop")}>
+          <span className="grid w-8 place-items-center">
+            <span className="size-5 rounded-full bg-primary shadow-[0_0_10px_var(--color-primary)]" />
           </span>
-        </span>
-        正在兩站之間行駛
-      </li>
-      <li className={row}>
-        <span className="grid w-8 place-items-center">
-          <span className="size-4 rounded-full bg-primary-light shadow-[0_0_8px_var(--color-primary-light)]" />
-        </span>
-        下一站，快到了
-      </li>
-      <li className={row}>
-        <span className="grid w-8 place-items-center text-sm font-bold tnum">7'</span>
-        幾分鐘後從行政大樓發車
-      </li>
-    </ul>
+          停在這一站
+        </li>
+        <li className={row(p.kind === "move")}>
+          <span className="grid w-8 place-items-center">
+            <span className="grid place-items-center rounded-full border border-white bg-surface px-1.5 py-1 shadow-bus-tag">
+              <img src={busIcon} alt="" width={14} height={14} />
+            </span>
+          </span>
+          在兩站之間
+        </li>
+        <li className={row(p.kind === "move")}>
+          <span className="grid w-8 place-items-center">
+            <span className="size-4 rounded-full bg-primary-light shadow-[0_0_8px_var(--color-primary-light)]" />
+          </span>
+          下一站，快到了
+        </li>
+        <li className={row(true)}>
+          <span className="grid w-8 place-items-center text-sm font-bold tnum">7'</span>
+          幾分後發車
+        </li>
+      </ul>
+    </div>
   );
 }
