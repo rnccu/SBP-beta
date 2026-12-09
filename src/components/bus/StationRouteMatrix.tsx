@@ -21,6 +21,7 @@ const ROW = 52; // 每列高度
 const COL = 60; // 每條路線欄寬
 const C = ROW / 2; // 站點中心
 const DOT = 14; // 一般站點圓點
+const ICON = 20; // 站名左邊預留給「離你最近的站」定位圖示的寬度
 
 type Props = {
   routes: { r: Route; c: Computed }[];
@@ -76,17 +77,21 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
         {stations.map((s, i) => (
           <li key={s} className="contents">
             <span className="flex items-center ps-1 pe-2 text-sm font-bold leading-tight text-text-primary" style={{ gridRow: i + 2, gridColumn: 1, height: ROW }}>
-              {s === here ? (
-                // 離你最近的站：站名本身變成綠底標籤＋定位圖示。標在站名（左邊），不碰路線軸上的圓點，
-                // 所以不會和車的狀態（發光點、綠色路段、進站淡綠點）搞混
-                <span className="-ms-1 inline-flex min-w-0 items-center gap-1 rounded-full bg-primary-pale py-1 pe-2.5 ps-1.5 text-text-primary shadow-[inset_0_0_0_1.5px_var(--color-primary)]">
-                  <MapPin aria-hidden="true" className="size-3.5 shrink-0 fill-primary text-text-primary" strokeWidth={2.25} />
-                  <span className="line-clamp-2">{s}</span>
-                  <span className="sr-only">（離你最近的站）</span>
-                </span>
-              ) : (
-                <span className="line-clamp-2">{s}</span>
-              )}
+              {/* 每一站左邊都預留定位圖示的位置（ICON），所以有沒有標示，站名的起點都一樣 */}
+              <span className="relative flex min-w-0 items-center" style={{ paddingInlineStart: ICON }}>
+                {s === here && (
+                  <>
+                    {/* 綠底是墊在後面的一層，不佔位置，不會推動站名 */}
+                    <span
+                      aria-hidden="true"
+                      className="absolute -inset-y-1 -start-1 -end-2 rounded-full bg-primary-pale shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
+                    />
+                    <MapPin aria-hidden="true" className="absolute start-0.5 size-3.5 fill-primary text-text-primary" strokeWidth={2.25} />
+                  </>
+                )}
+                <span className="relative line-clamp-2">{s}</span>
+                {s === here && <span className="sr-only">（離你最近的站）</span>}
+              </span>
             </span>
             {cols.map(({ r, list, state, atStop, moving }) => {
               const served = list.includes(s);
