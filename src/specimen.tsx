@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { Here, LegBadge, RouteNo, RouteRow, SectionLabel, Timetable } from "./App";
+import { Here, LegBadge, RouteNo, RouteRow, SectionLabel, Timetable } from "./AppLegacy";
 import type { LiveBus } from "./live";
 import { BUS_DATA } from "./data";
 import { compute } from "./logic";

@@ -1,3 +1,4 @@
+// 舊版（政大品牌風格）頁面，保留給 specimen.html 的品牌範本使用；正式頁面見 App.tsx
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Accordion, AccordionItem, AccordionPanel, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";

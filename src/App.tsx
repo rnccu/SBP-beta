@@ -1,0 +1,117 @@
+// 校園公車：Figma「Open NCCU iOS」版。
+// 畫面以網址 hash 切換（#route-2、#info、#ride），瀏覽器的上一頁與 iOS 的返回手勢都能用。
+// 時間、即時動態、測試模式的邏輯與舊版相同（舊版見 AppLegacy.tsx）。
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BUS_DATA } from "./data";
+import { compute, fmt } from "./logic";
+import { mockLive, useLive, type LiveBus } from "./live";
+import { TestPanel, type Override } from "./TestPanel";
+import { BusRouteRealtime } from "./screens/BusRouteRealtime";
+import { CampusBusHome } from "./screens/CampusBusHome";
+import { RideInfo } from "./screens/RideInfo";
+import { ScheduleInfo, type Mode } from "./screens/ScheduleInfo";
+
+const TEST_MODE = false || new URLSearchParams(location.search).has("test");
+
+function useNow(override: Override) {
+  const [tick, setTick] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setTick(new Date()), 15000);
+    return () => clearInterval(id);
+  }, []);
+  const isWeekend = override.on ? override.weekend : tick.getDay() === 0 || tick.getDay() === 6;
+  const now = override.on ? override.mins : tick.getHours() * 60 + tick.getMinutes();
+  return { now, isWeekend };
+}
+
+function useHash() {
+  const [hash, setHash] = useState(() => location.hash.slice(1));
+  // 這次開啟頁面後有沒有在站內換過畫面；有的話「返回」用瀏覽器上一頁，否則直接回首頁
+  const moved = useRef(false);
+  useEffect(() => {
+    const on = () => {
+      moved.current = true;
+      setHash(location.hash.slice(1));
+    };
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  const back = () => {
+    if (moved.current && history.length > 1) history.back();
+    else location.hash = "";
+  };
+  return { hash, back };
+}
+
+export default function App() {
+  const [override, setOverride] = useState<Override>({ on: false, mins: 720, weekend: false });
+  const { now, isWeekend } = useNow(override);
+  const { hash, back } = useHash();
+  const [infoMode, setInfoMode] = useState<Mode | null>(null);
+
+  const routes = isWeekend ? BUS_DATA.weekend : BUS_DATA.weekday;
+  const computed = useMemo(() => routes.map((r) => ({ r, c: compute(r, isWeekend, now) })), [routes, isWeekend, now]);
+  const running = computed.filter(({ c }) => !c.isClosed).map(({ r }) => r.no);
+
+  // 有路線營運時才抓即時動態；測試模式改用模擬位置，因為真實資料對不上測試時間
+  const real = useLive(running.length > 0 && !override.on);
+  const fetched = override.on ? mockLive(computed.filter(({ c }) => !c.isClosed).map(({ r }) => r), now) : real?.buses ?? null;
+  // 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加
+  const parked: LiveBus[] = computed
+    .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= 3)
+    .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
+    .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true }));
+  const buses = fetched || parked.length ? [...(fetched ?? []), ...parked] : null;
+
+  const today: Mode = isWeekend ? "weekend" : "weekday";
+
+  // 換畫面時回到頂端
+  useLayoutEffect(() => {
+    scrollTo(0, 0);
+  }, [hash]);
+
+  const testSlot = TEST_MODE || override.on ? (
+    <div className="px-4 pt-4">
+      {override.on && (
+        <p className="pb-2 text-end text-sm text-text-secondary">
+          測試時間 <span className="font-semibold text-text-primary tnum">{fmt(now)}</span>
+        </p>
+      )}
+      {TEST_MODE && (
+        <div className="[&>section]:mx-0 [&>section]:mb-0">
+          <TestPanel override={override} now={now} isWeekend={isWeekend} onChange={setOverride} />
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  let screen;
+  const routeMatch = hash.startsWith("route-") ? computed.find(({ r }) => r.id === hash.slice(6)) : undefined;
+  if (routeMatch) {
+    screen = (
+      <BusRouteRealtime
+        key={routeMatch.r.id}
+        r={routeMatch.r}
+        c={routeMatch.c}
+        now={now}
+        isWeekend={isWeekend}
+        buses={buses}
+        onBack={back}
+        testSlot={testSlot}
+      />
+    );
+  } else if (hash === "info") {
+    screen = <ScheduleInfo mode={infoMode ?? today} today={today} onMode={setInfoMode} now={now} onBack={back} testSlot={testSlot} />;
+  } else if (hash === "ride") {
+    screen = <RideInfo onBack={back} testSlot={testSlot} />;
+  } else {
+    // 包含今天沒有行駛的路線（例如假日打開 #route-1）：回首頁
+    screen = <CampusBusHome computed={computed} isWeekend={isWeekend} now={now} buses={buses} running={running} testSlot={testSlot} />;
+  }
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-[430px] select-none pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      {screen}
+    </div>
+  );
+}

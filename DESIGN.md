@@ -54,6 +54,19 @@
 | Body 1 | 400 · 16 / 1.5（內文預設） | `text-body1` |
 | Body 2 | 400 · 14 / 1.5 | `text-body2` |
 
+### 畫面與元件（依 Figma Open NCCU iOS「校園公車」）
+
+| 畫面 | 網址 | Figma |
+|---|---|---|
+| 校園公車主畫面 | `#`（首頁） | campusBusHome 1:2623 |
+| 路線即時動態 | `#route-1`、`#route-2`、`#route-3`（假日 `#route-2-WK`、`#route-3-WK`） | busRouteOne／Two／ThreeRealtime 1:2665、1:2683、1:2701 |
+| 班次資訊 | `#info` | 由 busRouteInfo 1:1713 組成 |
+| 乘車資訊 | `#ride` | 沿用 busRouteInfo 卡片樣式 |
+
+元件在 `src/components/bus/`，檔名對應 Figma 元件：BusNavigationHeader、BusRouteList（realtimeBusRow）、BusInfoTags、DirectionSegmentedControl、StationListWithProgress（含 busStatusBar、realtimeBusState、busRouteProgressWithState）、BusTypeIndicator、ArrivalStatus、BusRouteInfo、DepartureSchedule。資料整理在 `realtime.ts`，不改 data／logic／live 的行為。
+
+Figma 有、本版不做：我的動線（個人課表卡）、鬧鐘提醒、即時動態回報（擁擠度）、登入。
+
 ---
 
 ## 舊規範：政大品牌識別（main 分支）
