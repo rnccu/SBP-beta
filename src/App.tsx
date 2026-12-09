@@ -1,5 +1,5 @@
 // 校園公車：Figma「Open NCCU iOS」版。
-// 畫面以網址 hash 切換（#route-2、#stations、#info、#ride），瀏覽器的上一頁與 iOS 的返回手勢都能用。
+// 畫面以網址 hash 切換：首頁（站點路線圖）、#route-2、#routes（路線列表）、#info、#ride，瀏覽器的上一頁與 iOS 的返回手勢都能用。
 // 時間、即時動態、測試模式的邏輯與舊版相同（舊版見 AppLegacy.tsx）。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BUS_DATA } from "./data";
@@ -71,9 +71,11 @@ export default function App() {
 
   const today: Mode = isWeekend ? "weekend" : "weekday";
 
-  // 換畫面時回到頂端
+  // 換畫面時回到頂端（手機是整頁捲動；桌機的手機框是框內捲動）
+  const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     scrollTo(0, 0);
+    if (frame.current) frame.current.scrollTop = 0;
   }, [hash]);
 
   const testSlot = TEST_MODE || override.on ? (
@@ -108,18 +110,26 @@ export default function App() {
     );
   } else if (hash === "info") {
     screen = <ScheduleInfo mode={infoMode ?? today} today={today} onMode={setInfoMode} now={now} onBack={back} testSlot={testSlot} />;
-  } else if (hash === "stations") {
-    screen = <StationsOverview computed={computed} isWeekend={isWeekend} buses={buses} running={running} onBack={back} testSlot={testSlot} />;
+  } else if (hash === "routes") {
+    screen = <CampusBusHome computed={computed} isWeekend={isWeekend} now={now} buses={buses} running={running} onBack={back} testSlot={testSlot} />;
   } else if (hash === "ride") {
     screen = <RideInfo onBack={back} testSlot={testSlot} />;
   } else {
-    // 包含今天沒有行駛的路線（例如假日打開 #route-1）：回首頁
-    screen = <CampusBusHome computed={computed} isWeekend={isWeekend} now={now} buses={buses} running={running} testSlot={testSlot} />;
+    // 首頁：站點路線圖。也包含今天沒有行駛的路線（例如假日打開 #route-1）與舊網址 #stations
+    screen = <StationsOverview computed={computed} isWeekend={isWeekend} buses={buses} running={running} testSlot={testSlot} />;
   }
 
+  // 寬度以 iPhone 15（393×852 pt）為基準。
+  // 手機（≤ 430px）全螢幕；桌機把整個 App 放進 393×852 的手機框，框內捲動，方便測試與討論。
   return (
-    <div className="mx-auto min-h-dvh max-w-[430px] select-none pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-      {screen}
+    <div className="min-h-dvh select-none min-[431px]:grid min-[431px]:place-items-center min-[431px]:bg-placeholder/40 min-[431px]:py-8">
+      <div
+        ref={frame}
+        className="min-h-dvh pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] min-[431px]:h-[852px] min-[431px]:min-h-0 min-[431px]:w-[393px] min-[431px]:overflow-y-auto min-[431px]:overscroll-contain min-[431px]:rounded-[55px] min-[431px]:ring-[6px] min-[431px]:ring-text-primary min-[431px]:bg-background min-[431px]:shadow-popup min-[431px]:[scrollbar-width:none]"
+      >
+        {screen}
+      </div>
+      <p aria-hidden="true" className="hidden pt-3 text-xs text-text-secondary tnum min-[431px]:block">iPhone 15・393 × 852 pt</p>
     </div>
   );
 }

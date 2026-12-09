@@ -1,4 +1,4 @@
-// Figma campusBusHome（1:2623）
+// Figma campusBusHome（1:2623），現在放在 #routes（首頁改為站點路線圖）
 // 「我的動線」（個人課表）與鬧鐘提醒需要登入與課表資料，本版不做；下方加上「班表與規定」入口，原本頁面的班次資訊與乘車資訊都從這裡進去。
 import type { ReactNode } from "react";
 import { BusInfoTag, BusInfoTags } from "@/components/bus/BusInfoTags";
@@ -10,7 +10,6 @@ import { INFO, MODE_NOTE, type Route } from "@/data";
 import { toMins, type Computed } from "@/logic";
 import type { LiveBus } from "@/live";
 import logoLight from "@/assets/nccusa-logo-light.png";
-import chevronRight from "@/assets/bus/chevron-right.svg";
 
 type Props = {
   computed: { r: Route; c: Computed }[];
@@ -19,6 +18,7 @@ type Props = {
   buses: LiveBus[] | null;
   running: string[];
   testSlot?: ReactNode;
+  onBack?: () => void;
 };
 
 function statusTag(r: Route, c: Computed, now: number, running: boolean): { tone: "default" | "frequency" | "eta"; text: string } {
@@ -37,7 +37,7 @@ function statusTag(r: Route, c: Computed, now: number, running: boolean): { tone
   return { tone: "eta", text: c.diff > 0 && c.diff <= 10 ? `${c.diff} 分後發車` : `${c.bus} 發車` };
 }
 
-export function CampusBusHome({ computed, isWeekend, now, buses, running, testSlot }: Props) {
+export function CampusBusHome({ computed, isWeekend, now, buses, running, testSlot, onBack }: Props) {
   const day = isWeekend ? "假日" : "平日";
   const items: BusRouteListItem[] = computed.map(({ r, c }) => {
     const live = buses?.filter((b) => b.no === r.no).length ?? 0;
@@ -61,20 +61,9 @@ export function CampusBusHome({ computed, isWeekend, now, buses, running, testSl
 
   return (
     <>
-      <BusNavigationHeader title="校園公車" />
+      <BusNavigationHeader title="路線列表" onBack={onBack} />
       {testSlot}
       <main className="flex flex-col gap-5 p-4">
-        <a
-          href={`#stations`}
-          className="numo-card flex items-center justify-between gap-3 px-6 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="grid gap-0.5">
-            <span className="text-xl font-bold leading-[1.5] text-text-secondary">站點路線圖</span>
-            <span className="text-xs text-text-secondary">各站一次看三條路線的車在哪（試作）</span>
-          </span>
-          <img src={chevronRight} alt="" width={28} height={28} className="shrink-0" />
-        </a>
-
         <section aria-labelledby="realtime-title" className="flex flex-col gap-3">
           <SectionTitle
             id="realtime-title"

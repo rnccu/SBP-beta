@@ -14,8 +14,6 @@ import type { LiveBus } from "@/live";
 import { cn } from "@/lib/utils";
 import { groupSpots, MARK_TEXT, marksOf, spotsOf, stopsOf, type Dir, type Mark } from "./realtime";
 
-export type MatrixVariant = "a" | "b";
-
 const ROW = 52; // 每列高度
 const COL = 60; // 每條路線欄寬
 const C = ROW / 2; // 站點中心
@@ -26,7 +24,6 @@ type Props = {
   stations: string[];
   dir: Dir;
   buses: LiveBus[] | null;
-  variant: MatrixVariant;
 };
 
 /** 欄首的短數字：幾分後發車；超過一小時改顯示時刻；1 路顯示班距 */
@@ -39,7 +36,7 @@ function headLabel(r: Route, c: Computed): { text: string; sr: string } {
   return { text: c.bus, sr: `${c.bus} 發車` };
 }
 
-export function StationRouteMatrix({ routes, stations, dir, buses, variant }: Props) {
+export function StationRouteMatrix({ routes, stations, dir, buses }: Props) {
   const rowOf = (s: string) => stations.indexOf(s);
   const cols = routes.map(({ r, c }) => {
     const list = stopsOf(r, dir);
@@ -96,7 +93,7 @@ export function StationRouteMatrix({ routes, stations, dir, buses, variant }: Pr
               const m = state.get(i);
               const sr = !served
                 ? "不停"
-                : [atStop.get(i) ? `${MARK_TEXT.stop}${atStop.get(i)! > 1 ? ` ${atStop.get(i)} 台` : ""}` : m && m !== "stop" ? MARK_TEXT[m] : "", moving.get(i) ? "有車駛往下一站" : ""]
+                : [atStop.get(i) ? `${MARK_TEXT.stop}${atStop.get(i)! > 1 ? ` ${atStop.get(i)} 台` : ""}` : m === "arriving" ? MARK_TEXT.arriving : "", moving.get(i) ? "有車駛往下一站" : ""]
                     .filter(Boolean)
                     .join("，") || "停靠站，目前沒有車";
               return (
@@ -129,11 +126,11 @@ export function StationRouteMatrix({ routes, stations, dir, buses, variant }: Pr
                 />
                 {/* 行駛中的段：綠色材質 */}
                 {legs.map((g) => (
-                  <LiveLeg key={`${g.from}`} top={g.from * ROW + C} height={(g.to - g.from) * ROW} count={g.count} variant={variant} />
+                  <LiveLeg key={`${g.from}`} top={g.from * ROW + C} height={(g.to - g.from) * ROW} count={g.count} />
                 ))}
                 {/* 站點 */}
                 {rows.map((row) => (
-                  <StationDot key={row} top={row * ROW + C} mark={state.get(row)} here={atStop.get(row) ?? 0} variant={variant} />
+                  <StationDot key={row} top={row * ROW + C} mark={state.get(row)} here={atStop.get(row) ?? 0} />
                 ))}
               </div>
             </div>
@@ -141,50 +138,36 @@ export function StationRouteMatrix({ routes, stations, dir, buses, variant }: Pr
         })}
       </div>
 
-      <Legend variant={variant} />
+      <Legend />
     </div>
   );
 }
 
-function StationDot({ top, mark, here, variant }: { top: number; mark?: Mark; here: number; variant: MatrixVariant }) {
-  const box: CSSProperties = { top: top - DOT / 2, width: DOT, height: DOT, marginLeft: -DOT / 2 };
+function StationDot({ top, mark, here }: { top: number; mark?: Mark; here: number }) {
   if (here > 0) {
-    if (variant === "a") {
-      // 停靠中：Figma 的發光綠點，外圈脈動
-      return (
-        <span className="absolute left-1/2 z-[2]" style={{ top: top - 10, width: 20, height: 20, marginLeft: -10 }}>
-          <span className="absolute inset-0 rounded-full bg-primary/50 motion-safe:animate-ping" />
-          <img src={stateAtStation} alt="" width={66.731} height={66.731} className="absolute max-w-none" style={{ left: -29.42, top: -29.42 }} />
-          {here > 1 && <Count n={here} />}
-        </span>
-      );
-    }
-    // 方案 B：實心綠點上放公車圖示
+    // 停靠中：Figma 的發光綠點，外圈脈動
     return (
-      <span className="absolute left-1/2 z-[2] grid place-items-center rounded-full bg-primary shadow-pill-active" style={{ top: top - 12, width: 24, height: 24, marginLeft: -12 }}>
-        <img src={busIcon} alt="" width={12.5} height={12.5} className="brightness-0 invert" />
+      <span className="absolute left-1/2 z-[2]" style={{ top: top - 10, width: 20, height: 20, marginLeft: -10 }}>
+        <span className="absolute inset-0 rounded-full bg-primary/50 motion-safe:animate-ping" />
+        <img src={stateAtStation} alt="" width={66.731} height={66.731} className="absolute max-w-none" style={{ left: -29.42, top: -29.42 }} />
         {here > 1 && <Count n={here} />}
       </span>
     );
   }
+  // 進站中：下一站淡綠實心點；其餘是內凹的一般站點（「將進站」不另外標示）
   return (
     <span
       className={cn(
         "absolute left-1/2 z-[1] rounded-full",
-        mark === "arriving"
-          ? "bg-primary-light shadow-[0_0_8px_var(--color-primary-light)]"
-          : mark === "soon"
-            ? variant === "a"
-              ? "bg-surface ring-2 ring-primary ring-inset"
-              : "bg-primary-pale shadow-dimple"
-            : "bg-surface shadow-dimple",
+        mark === "arriving" ? "bg-primary-light shadow-[0_0_8px_var(--color-primary-light)]" : "bg-surface shadow-dimple",
       )}
-      style={box}
+      style={{ top: top - DOT / 2, width: DOT, height: DOT, marginLeft: -DOT / 2 }}
     />
   );
 }
 
-function LiveLeg({ top, height, count, variant }: { top: number; height: number; count: number; variant: MatrixVariant }) {
+/** 行駛中：該段線變綠，線上放公車圖示膠囊 */
+function LiveLeg({ top, height, count }: { top: number; height: number; count: number }) {
   return (
     <>
       <span className="absolute left-1/2 z-[1] w-1 -translate-x-1/2 overflow-hidden rounded-[12px] shadow-rail" style={{ top, height }}>
@@ -197,24 +180,14 @@ function LiveLeg({ top, height, count, variant }: { top: number; height: number;
           style={{ width: height, height: 4 }}
         />
       </span>
-      {variant === "a" ? (
-        // 方案 A：一顆脈動的綠色光點。固定放在離站後半列的位置：
-        // 跨過不停靠站的長段（例如 2 路返程 研創中心→好漢坡）若放正中間，會剛好壓在中間那站上，看起來像停在那站
-        <span className="absolute left-1/2 z-[3] size-3 -translate-x-1/2 -translate-y-1/2" style={{ top: top + ROW / 2 }}>
-          <span className="absolute inset-0 rounded-full bg-primary motion-safe:animate-ping" />
-          <span className="absolute inset-0 rounded-full border-2 border-white bg-primary shadow-bus-dot" />
-          {count > 1 && <Count n={count} />}
-        </span>
-      ) : (
-        // 方案 B：段中間放公車圖示膠囊
-        <span
-          className="absolute left-1/2 z-[3] grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white bg-surface px-1.5 py-1 shadow-bus-tag"
-          style={{ top: top + ROW / 2 }}
-        >
-          <img src={busIcon} alt="" width={12.5} height={12.5} />
-          {count > 1 && <Count n={count} />}
-        </span>
-      )}
+      {/* 固定放在離站後半列：跨過不停靠站的長段（例如 2 路返程 研創中心→好漢坡）若放正中間，會壓在中間那站上，看起來像停在那站 */}
+      <span
+        className="absolute left-1/2 z-[3] grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white bg-surface px-1.5 py-1 shadow-bus-tag"
+        style={{ top: top + ROW / 2 }}
+      >
+        <img src={busIcon} alt="" width={12.5} height={12.5} />
+        {count > 1 && <Count n={count} />}
+      </span>
     </>
   );
 }
@@ -227,37 +200,23 @@ function Count({ n }: { n: number }) {
   );
 }
 
-/** 圖例：唯一的說明文字，放在表格下方 */
-function Legend({ variant }: { variant: MatrixVariant }) {
+/** 圖例：唯一的說明文字，放在路線圖下方 */
+function Legend() {
   const item = "flex items-center gap-1.5";
   return (
     <ul role="list" aria-hidden="true" className="mt-4 flex flex-wrap gap-x-3.5 gap-y-1.5 px-1 text-[11px] text-text-secondary">
       <li className={item}>
-        {variant === "a" ? (
-          <span className="size-3.5 rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" />
-        ) : (
-          <span className="grid size-4 place-items-center rounded-full bg-primary">
-            <img src={busIcon} alt="" width={9} height={9} className="brightness-0 invert" />
-          </span>
-        )}
+        <span className="size-3.5 rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" />
         停靠中
       </li>
       <li className={item}>
-        <span className="relative h-3.5 w-1 rounded-full bg-primary">
-          {variant === "a" ? (
-            <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-primary" />
-          ) : null}
-        </span>
-        {variant === "b" && <img src={busIcon} alt="" width={10} height={10} />}
+        <span className="h-3.5 w-1 rounded-full bg-primary" />
+        <img src={busIcon} alt="" width={10} height={10} />
         行駛中
       </li>
       <li className={item}>
         <span className="size-3 rounded-full bg-primary-light" />
         進站中
-      </li>
-      <li className={item}>
-        <span className={cn("size-3 rounded-full", variant === "a" ? "ring-2 ring-primary ring-inset" : "bg-primary-pale shadow-dimple")} />
-        將進站
       </li>
       <li className={item}>
         <span className="size-3 rounded-full bg-surface shadow-dimple opacity-50" />
