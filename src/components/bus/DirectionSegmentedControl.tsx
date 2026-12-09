@@ -1,4 +1,5 @@
 // Figma directionSegmentedControl（1:1702）：內凹軌道上浮起一顆選中的按鈕
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type Option<T extends string> = { value: T; label: string };
@@ -8,11 +9,14 @@ export function DirectionSegmentedControl<T extends string>({
   value,
   onChange,
   label,
+  marker,
 }: {
   options: Option<T>[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  /** 放在選中項目文字前面的小標記（例如定位圖示） */
+  marker?: ReactNode;
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex h-9 items-center rounded-full bg-surface px-2 py-1 shadow-segment-track">
@@ -31,7 +35,10 @@ export function DirectionSegmentedControl<T extends string>({
             )}
           >
             {on && <span aria-hidden="true" className="absolute inset-y-0 -inset-x-1 rounded-full border border-white bg-surface shadow-segment" />}
-            <span className="relative truncate leading-[1.5]">{o.label}</span>
+            <span className="relative flex min-w-0 items-center gap-1">
+              {on && marker}
+              <span className="truncate leading-[1.5]">{o.label}</span>
+            </span>
           </button>
         );
       })}

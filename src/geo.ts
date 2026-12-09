@@ -1,0 +1,57 @@
+// 依使用者位置決定首頁預設打開去程或返程。
+//
+// 站牌座標來源：OpenStreetMap 的 bus_stop 節點（© OpenStreetMap contributors，ODbL），2026-12-09 以 Overpass API 查詢。
+// 同名站有兩個站牌（兩側）時取平均。自強一二三舍在 OSM 沒有同名站牌，暫用最近的「大草坪(自強宿舍)」站牌，之後可以實地校正。
+import type { Dir } from "@/components/bus/realtime";
+
+export const STOP_COORDS: Record<string, [lat: number, lon: number]> = {
+  行政大樓: [24.98589, 121.57537],
+  百年樓: [24.98214, 121.57312],
+  藝文中心: [24.98131, 121.57204],
+  好漢坡: [24.98035, 121.5704],
+  自強一二三舍: [24.97839, 121.574],
+  山居學習中心: [24.97944, 121.57085],
+  自強十舍: [24.98, 121.57171],
+  研創中心: [24.97979, 121.57465],
+  六期運動場: [24.98004, 121.57786],
+};
+
+/** 離最近站牌多遠以內才算「在這一站」 */
+export const NEAR_METERS = 150;
+
+/** 在這些站的人通常要下山，預設打開返程；行政大樓與其他所有情況都打開去程 */
+const DOWN_STOPS = new Set(["藝文中心", "自強十舍", "山居學習中心", "研創中心", "六期運動場"]);
+
+function meters([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) {
+  const rad = Math.PI / 180;
+  const x = (lon2 - lon1) * rad * Math.cos(((lat1 + lat2) / 2) * rad);
+  const y = (lat2 - lat1) * rad;
+  return Math.hypot(x, y) * 6371000;
+}
+
+/** 最近的站，超過 NEAR_METERS 就回傳 null */
+export function nearestStop(pos: [number, number]): string | null {
+  let best: string | null = null;
+  let bestD = Infinity;
+  for (const [name, c] of Object.entries(STOP_COORDS)) {
+    const d = meters(pos, c);
+    if (d < bestD) [best, bestD] = [name, d];
+  }
+  return bestD <= NEAR_METERS ? best : null;
+}
+
+export function dirForStop(stop: string | null): Dir {
+  return stop && DOWN_STOPS.has(stop) ? "down" : "up";
+}
+
+/** 開頁時取一次位置（最多等 5 秒）。拒絕、不支援、逾時都回傳 null */
+export function locateOnce(): Promise<[number, number] | null> {
+  return new Promise((resolve) => {
+    if (!("geolocation" in navigator)) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve([p.coords.latitude, p.coords.longitude]),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 },
+    );
+  });
+}
