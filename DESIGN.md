@@ -1,5 +1,63 @@
 # NCCU Shuttle：設計規範
 
+> **figma-redesign 分支：改採 Figma「Open NCCU iOS」風格。** 本節的 token 已取代下方的政大品牌色與襯線字體；下方舊規範保留作對照，版面結構與元件會在下一步依 Figma 重做。所有 token 定義在 `src/styles.css`（原始色票 `--figma-*`，語意變數 `--primary` 等只引用它們）。
+
+## Figma token（目前生效）
+
+### 顏色
+
+| Token | HEX | 工具類 | 對應語意 |
+|---|---|---|---|
+| primary | #59CC95 | `bg-primary` | 主色（取代政大藍）、ring |
+| primary-light | #81EDB9 | `bg-primary-light` | — |
+| secondary-surface | #B0DBC7 | `bg-secondary-surface` | secondary、accent |
+| surface | #F0F0F0 | `bg-surface` | 頁面背景 background |
+| white | #FFFFFF | `bg-white` | card、popover、muted（時刻格底） |
+| text-primary | #3E3E3E | `text-text-primary` | foreground、brand-ink、rule-strong |
+| text-secondary | #686868 | `text-text-secondary` | muted-foreground |
+| text-tertiary | #AEAEAE | `text-text-tertiary` | — |
+| placeholder | #CCCCCC | `text-placeholder` | border |
+| neutral01 | #616161 | `bg-neutral-01` | — |
+| neutral02 | #AEAEB2 | `bg-neutral-02` | input 框線 |
+| error | #D76264 | `text-error` | destructive、warning、now（下一班、車輛最靠近的站） |
+
+深色模式：Figma 未定義，`src/theme.ts` 的 `DARK_ENABLED = false` 讓整站固定淺色。
+
+### 圓角
+
+| Token | 值 | 工具類 |
+|---|---|---|
+| full | 100px | `rounded-full` |
+| menu | 16px | `rounded-menu` |
+| special | 36px | `rounded-special` |
+| sheet-top | 34px | `rounded-t-sheet-top` |
+| sheet-bottom | 58px | `rounded-b-sheet-bottom` |
+
+### 陰影
+
+| Token | 值 | 工具類 |
+|---|---|---|
+| normal | 0 2px 10px -2px #00000040 | `shadow-normal` |
+| cta | 2px 4px 10px -4px #00000033 | `shadow-cta` |
+| popup | 0 5px 50px -5px #68686840 | `shadow-popup` |
+| numo（新擬態） | 7px 6px 7px -6px #00000014, 6px 6px 18px -14px #8787874D, -5px -5px 15px 0 #FCFCFC | `shadow-numo` |
+| crater（內凹） | inset 2px 2px 5px -2px #00000040, inset -1px -1px 4px 0 #FFFFFFCC | `shadow-crater` |
+| glass | 0 2px 15px -3px #00000033 ＋ backdrop-filter: blur(15px) | `glass` |
+
+### 字體與字級
+
+- 中文 Noto Sans TC、英數 Outfit（`font-sans`，標題 `font-heading` 同一組；不再使用 Crimson Text／Noto Serif TC）
+
+| Token | 規格 | 工具類 |
+|---|---|---|
+| Title 3 | 700 · 16 / 1.5 | `text-title3` |
+| Body 1 | 400 · 16 / 1.5（內文預設） | `text-body1` |
+| Body 2 | 400 · 14 / 1.5 | `text-body2` |
+
+---
+
+## 舊規範：政大品牌識別（main 分支）
+
 依據《國立政治大學品牌識別手冊》2025.08 Version 4。所有元件只引用 `src/styles.css` 的變數，不寫死色碼。
 
 ## 給誰、做什麼

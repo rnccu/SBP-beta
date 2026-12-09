@@ -56,7 +56,7 @@ export function RouteNo({ no, tone }: { no: string; tone: "solid" | "reverse" | 
       className={cn(
         "grid size-11 shrink-0 place-items-center rounded-md font-sans text-[1.375rem] font-semibold leading-none tnum",
         tone === "solid" && "bg-primary text-primary-foreground",
-        tone === "reverse" && "bg-white text-nccu-blue",
+        tone === "reverse" && "bg-white text-primary",
         tone === "closed" && "border border-dashed border-current",
       )}
     >
@@ -514,7 +514,7 @@ export default function App() {
     <div className="mx-auto min-h-dvh max-w-[640px] select-none pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <header className="mx-5 mb-2 pt-5">
         <div className="flex items-baseline gap-3 pb-3">
-          <h1 className="whitespace-nowrap font-serif text-[clamp(1.375rem,6.4vw,1.75rem)] font-bold leading-none text-brand-ink dark:text-foreground">
+          <h1 className="whitespace-nowrap font-heading text-[clamp(1.375rem,6.4vw,1.75rem)] font-bold leading-none text-brand-ink dark:text-foreground">
             NCCU Shuttle
           </h1>
           <p role="status" className="ms-auto whitespace-nowrap text-[clamp(13px,3.8vw,15px)] font-medium text-muted-foreground">
@@ -557,7 +557,7 @@ export default function App() {
         <AccordionItem value="info" className="border-border">
           <AccordionTrigger className="items-center rounded-none px-5 py-5 focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:size-5 [&>[data-slot=accordion-indicator]]:translate-y-0">
             <span className="grid gap-1">
-              <span className="font-serif text-2xl font-bold leading-tight text-brand-ink dark:text-foreground">班次資訊</span>
+              <span className="font-heading text-2xl font-bold leading-tight text-brand-ink dark:text-foreground">班次資訊</span>
               <span className="text-sm font-normal text-muted-foreground">{mode === "weekend" ? HOLI : "星期一至五上課日"}</span>
             </span>
           </AccordionTrigger>
@@ -607,7 +607,7 @@ export default function App() {
         <AccordionItem value="ride" className="border-border">
           <AccordionTrigger className="items-center rounded-none px-5 py-5 focus-visible:ring-inset [&>[data-slot=accordion-indicator]]:size-5 [&>[data-slot=accordion-indicator]]:translate-y-0">
             <span className="grid gap-1">
-              <span className="font-serif text-2xl font-bold leading-tight text-brand-ink dark:text-foreground">乘車資訊</span>
+              <span className="font-heading text-2xl font-bold leading-tight text-brand-ink dark:text-foreground">乘車資訊</span>
               <span className="text-sm font-normal text-muted-foreground">收費、搭乘對象、停駛、補班日</span>
             </span>
           </AccordionTrigger>
