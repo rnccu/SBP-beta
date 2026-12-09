@@ -2,7 +2,7 @@
 
 政大校園公車 1、2、3 路的即時發車頁：下一班時間、排隊位置、停靠站，以及平日／假日班表與乘車規定。
 
-網站：https://rnccu.github.io/SBPalpha/（GitHub Pages 啟用後）
+網站：https://rnccu.github.io/SBPalpha/ （GitHub Pages 啟用後）
 
 政大學生會 NCCUSA 製作。
 
