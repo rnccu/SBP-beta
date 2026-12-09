@@ -125,7 +125,8 @@ function RouteRail({ rows, state, groups, faded, closed }: { rows: number[]; sta
       <span className="absolute left-1/2 w-1 -translate-x-1/2 rounded-full bg-surface shadow-dimple" style={{ top: yOf(first), height: (last - first) * ROW }} />
       {/* 跟在車後的綠色路段：行駛中從出發站長到車的位置；到站後補滿整段再淡出 */}
       {buses.map((b) => {
-        if (b.leaving) return null;
+        // 停在站上的車只有「這次剛開到」才畫（剛打開頁面就停在站上的車沒有走過的路段）
+        if (b.leaving || (b.onStop && !b.moved)) return null;
         const from = b.onStop ? b.at - 1 : b.at;
         if (from < 0) return null;
         const top = yOf(rows[from]);

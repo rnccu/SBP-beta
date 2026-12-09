@@ -64,6 +64,12 @@ export default function App() {
     markOnboardingSeen();
     if (geo) setGeoPref(geo);
     setGuide(false);
+    // 看完就把 ?onboarding 測試參數拿掉，重新整理不會再出現
+    const u = new URL(location.href);
+    if (u.searchParams.has("onboarding")) {
+      u.searchParams.delete("onboarding");
+      history.replaceState(history.state, "", u);
+    }
   };
 
   const routes = isWeekend ? BUS_DATA.weekend : BUS_DATA.weekday;
@@ -135,7 +141,7 @@ export default function App() {
       />
     );
   } else {
-    screen = <StationsOverview computed={computed} isWeekend={isWeekend} now={now} buses={buses} onGuide={() => setGuide(true)} testSlot={testSlot} />;
+    screen = <StationsOverview computed={computed} isWeekend={isWeekend} now={now} buses={buses} testSlot={testSlot} />;
   }
 
   // 寬度以 iPhone 15（393×852 pt）為基準。

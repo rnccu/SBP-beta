@@ -1,8 +1,8 @@
 // 首頁：「現在」——各站的車在哪、該搭哪個方向、各路線幾分後發車。
 // 上半是站點路線圖；下半是三條路線的一行摘要（點進路線頁）與「班表與規定」入口。
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Info, LocateFixed } from "lucide-react";
-import { BusNavigationHeader, GlassIconButton } from "@/components/bus/BusNavigationHeader";
+import { LocateFixed } from "lucide-react";
+import { BusNavigationHeader } from "@/components/bus/BusNavigationHeader";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
 import { StationRouteMatrix } from "@/components/bus/StationRouteMatrix";
 import { BusInfoTag, BusInfoTags } from "@/components/bus/BusInfoTags";
@@ -27,11 +27,10 @@ type Props = {
   isWeekend: boolean;
   now: number;
   buses: LiveBus[] | null;
-  onGuide: () => void;
   testSlot?: ReactNode;
 };
 
-export function StationsOverview({ computed, isWeekend, now, buses, onGuide, testSlot }: Props) {
+export function StationsOverview({ computed, isWeekend, now, buses, testSlot }: Props) {
   const [dir, setDir] = useState<Dir>(DIR_PARAM ?? "up");
   // 依位置自動選了方向時記下站名，在切換器上顯示小定位圖示
   const [autoStop, setAutoStop] = useState<string | null>(null);
@@ -88,14 +87,7 @@ export function StationsOverview({ computed, isWeekend, now, buses, onGuide, tes
 
   return (
     <>
-      <BusNavigationHeader
-        title="校車在哪裡？"
-        action={
-          <GlassIconButton label="使用說明" onClick={onGuide}>
-            <Info className="size-6" strokeWidth={2} aria-hidden="true" />
-          </GlassIconButton>
-        }
-      />
+      <BusNavigationHeader title="校車在哪裡？" />
       {testSlot}
       <main className="flex flex-col gap-4 px-4 pb-4 pt-3">
         <DirectionSegmentedControl

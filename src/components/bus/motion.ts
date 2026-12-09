@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 // 動效參數：全站只在這裡定義。路線圖、介紹頁的劇本播放器都從這裡取時間。
 //
 // 一台車的每次位置改變都是同一套節奏：
@@ -16,3 +18,25 @@ export const FADE = 300;
 export const REDUCED_FADE = 150;
 
 export const prefersReducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * 頁面不在畫面上（切到別的 App、鎖屏、背景分頁）時瀏覽器不畫影格，CSS 動畫會停，但 JS 計時器還在跑。
+ * 這段期間以及回到畫面的第一個影格，所有動效改成「直接到位」：不補播舊動畫，也不會讓外型和位置脫節。
+ */
+export function useSnap(): boolean {
+  const [snap, setSnap] = useState(() => typeof document !== "undefined" && document.hidden);
+  useEffect(() => {
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      setSnap(true);
+      if (!document.hidden) raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => setSnap(false))));
+    };
+    document.addEventListener("visibilitychange", on);
+    return () => {
+      document.removeEventListener("visibilitychange", on);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return snap;
+}
