@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LocateFixed } from "lucide-react";
 import { BusNavigationHeader } from "@/components/bus/BusNavigationHeader";
 import { BusRouteInfo } from "@/components/bus/BusRouteInfo";
-import { SectionTitle } from "@/components/bus/BusRouteList";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
 import { Phr } from "@/components/bus/Phr";
 import { RideRules, Sources } from "@/components/bus/RideRules";
@@ -47,7 +46,9 @@ export function ScheduleInfo({ mode, today, onMode, now, focus, onGuide, onBack,
             { value: "weekend", label: "假日" },
           ]}
         />
-        <p className="px-0.5 text-sm leading-[1.5] text-text-secondary">
+        {/* 行駛日說明也放在卡片裡：這一頁除了頁面標題，不放卡片外的文字 */}
+        <p className="numo-card px-5 py-4 text-sm leading-[1.5] text-text-secondary">
+          <span className="block font-bold text-text-primary">{mode === "weekend" ? "假日" : "平日"}行駛日</span>
           {mode === "weekend" ? HOLI : "星期一至五上課日"}
           {MODE_NOTE[mode] && (
             <>
@@ -63,15 +64,8 @@ export function ScheduleInfo({ mode, today, onMode, now, focus, onGuide, onBack,
         </div>
 
         <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start">
-          <section aria-labelledby="rules-title" className="flex scroll-mt-4 flex-col gap-3">
-            <SectionTitle id="rules-title">乘車規定</SectionTitle>
-            <RideRules />
-          </section>
-
-          <section aria-labelledby="geo-title" className="flex flex-col gap-3">
-            <SectionTitle id="geo-title">定位與隱私</SectionTitle>
-            <GeoCard onGuide={onGuide} />
-          </section>
+          <RideRules titleId="rules-title" />
+          <GeoCard onGuide={onGuide} />
         </div>
 
         <Sources />
@@ -91,9 +85,10 @@ function GeoCard({ onGuide }: { onGuide: () => void }) {
     if (next === "on") void locateOnce();
   };
   return (
-    <div className="numo-card grid gap-3 px-5 py-5 text-sm leading-[1.6] text-text-secondary">
+    <section aria-labelledby="geo-title" className="numo-card grid gap-3 px-5 py-5 text-sm leading-[1.6] text-text-secondary">
+      <h2 id="geo-title" className="text-title3 text-text-primary">定位與隱私</h2>
       <p>
-        <Phr text="打開首頁時查一次你的位置，找出 150 公尺內最近的站牌：在藝文中心、自強十舍、山居學習中心、研創中心、六期運動場就打開返程，其他地方打開去程。位置只在這支手機上比對，不會上傳或儲存。" />
+        <Phr text="打開首頁和回到首頁時查一次你的位置：離你 300 公尺內最近的站，會在路線圖上標出來；在藝文中心、自強十舍、山居學習中心、研創中心、六期運動場附近就打開返程，其他地方打開去程。位置只在這支手機上比對，不會上傳或儲存。" />
       </p>
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 font-medium text-text-primary">
@@ -112,6 +107,6 @@ function GeoCard({ onGuide }: { onGuide: () => void }) {
       <button type="button" onClick={onGuide} className="w-fit cursor-pointer text-sm font-medium text-text-primary underline underline-offset-4">
         重新看使用說明
       </button>
-    </div>
+    </section>
   );
 }

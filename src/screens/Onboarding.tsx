@@ -4,7 +4,7 @@ import { LocateFixed } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import logo from "@/assets/logo-buswhere.svg";
 import { Phr } from "@/components/bus/Phr";
-import { BusPill, StopGlow } from "@/components/bus/BusMarker";
+import { StopGlow } from "@/components/bus/BusMarker";
 import { StationRouteMatrix } from "@/components/bus/StationRouteMatrix";
 import { FADE, TRAVEL } from "@/components/bus/motion";
 import { BUS_DATA } from "@/data";
@@ -202,7 +202,7 @@ function Demo() {
         </li>
         <li className={row(shown === "move")}>
           <span className="grid w-9 place-items-center">
-            <BusPill />
+            <span className="h-6 w-1 rounded-full bg-gradient-to-b from-primary-light to-primary shadow-rail" />
           </span>
           在兩站之間
         </li>

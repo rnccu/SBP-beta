@@ -63,9 +63,10 @@ export function StationListWithProgress({ stops, spots, departure, subOf, turnIn
                   <BusTypeIndicator count={nBusHere} />
                 </span>
               )}
-              {nBusLeaving > 0 && !last && (
-                <span className="absolute left-3.5 z-[3] -translate-y-1/2" style={{ top: ROW + STEP_GAP / 2 }}>
-                  <BusTypeIndicator count={nBusLeaving} />
+              {/* 行駛中只用綠色路段表示，不放公車圖示；多台車在同一段時旁邊標 ×N */}
+              {nBusLeaving > 1 && !last && (
+                <span className="absolute left-6 z-[3] -translate-y-1/2 text-xs font-bold leading-none text-text-primary tnum" style={{ top: ROW + STEP_GAP / 2 }}>
+                  ×{nBusLeaving}
                 </span>
               )}
             </div>

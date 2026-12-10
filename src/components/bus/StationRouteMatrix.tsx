@@ -6,7 +6,6 @@
 // 用 gridColumn／gridRow 對齊到那條軸。旁白讀的是站點清單，每站列出各路線狀態（sr-only），覆蓋層對旁白隱藏。
 import type { CSSProperties } from "react";
 import { MapPin } from "lucide-react";
-import busIcon from "@/assets/bus/bus.svg";
 import type { Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
@@ -66,7 +65,7 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
                 <RouteBadge no={r.no} live={live} off={!head.running} />
                 <span className="sr-only">{r.no} 路，{head.sr}，看詳細</span>
               </a>
-              <span aria-hidden="true" className="text-xs font-semibold leading-none text-text-secondary tnum">
+              <span aria-hidden="true" className="text-sm font-bold leading-none text-text-secondary tnum">
                 {head.short}
               </span>
             </span>
@@ -124,7 +123,7 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
         ))}
       </div>
 
-      {legend && <Legend here={!!here} />}
+      {legend && here && <Legend here />}
     </div>
   );
 }
@@ -176,6 +175,7 @@ function StationDot({ top, mark }: { top: number; mark?: Mark }) {
 }
 
 /** 圖例：唯一的說明文字，放在路線圖下方 */
+// 圖例只說明「離你最近的站」；車的狀態（停靠、行駛、進站）看圖就懂，不另外解說
 function Legend({ here }: { here: boolean }) {
   const item = "flex items-center gap-1.5";
   return (
@@ -188,27 +188,6 @@ function Legend({ here }: { here: boolean }) {
           離你最近的站
         </li>
       )}
-      <li className={item}>
-        <span className="size-3.5 rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" />
-        停靠中
-      </li>
-      <li className={item}>
-        <span className="h-3.5 w-1 rounded-full bg-primary" />
-        <img src={busIcon} alt="" width={10} height={10} />
-        行駛中
-      </li>
-      <li className={item}>
-        <span className="size-3 rounded-full bg-primary-light" />
-        進站中
-      </li>
-      <li className={item}>
-        <span className="size-3 rounded-full bg-surface shadow-dimple opacity-50" />
-        淡色：目前沒車
-      </li>
-      <li className={item}>
-        <span className="font-semibold text-text-primary tnum">7'</span>
-        幾分後發車
-      </li>
     </ul>
   );
 }

@@ -2,7 +2,7 @@
 //   上：這條路線現在的車（停靠站清單＋即時位置），第一站旁是下一班、站名下是排隊位置
 //   下：這條路線的班表卡（與「班表與規定」頁同一張，只是不重複列停靠站）
 // 今天不行駛的路線（假日 1 路）也有這一頁：說明今天不行駛，下面照樣給它行駛日的班表。
-import { Info, ChevronRight } from "lucide-react";
+import { Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BusNavigationHeader, GlassIconButton } from "@/components/bus/BusNavigationHeader";
 import { BusRouteInfo } from "@/components/bus/BusRouteInfo";
@@ -40,18 +40,7 @@ export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, tes
       {sched && `${sched.info.days} ${sched.info.hours[0]}–${sched.info.hours[1]} 行駛，班表如下。`}
     </p>
   );
-  const info = sched && (
-    <>
-      <BusRouteInfo r={sched.info} now={now} live={!!today} />
-      <a
-        href="#info"
-        className="flex items-center justify-between rounded-2xl px-1 py-2 text-sm font-medium text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {isWeekend ? "平日" : "假日"}班表、收費與搭乘規定
-        <ChevronRight className="size-4" aria-hidden="true" />
-      </a>
-    </>
-  );
+  const info = sched && <BusRouteInfo r={sched.info} now={now} live={!!today} />;
 
   if (embedded) {
     return (
@@ -131,14 +120,6 @@ function Live({ today: { r, c }, now, buses }: { today: { r: Route; c: Computed 
         turnIndex={dir === "up" ? stops.length - 1 : 0}
         labelledBy="stops-title"
       />
-      <p className="px-1.5 text-xs leading-[1.5] text-text-secondary">
-        {st.running && c.later.length > 0 && (
-          <span className="block tnum">
-            行政大樓後續班次：<span className="font-medium text-text-primary">{c.later.join("、")}</span>
-          </span>
-        )}
-        {mine.length ? "即時位置約有 1 分鐘延遲，僅供參考。" : st.running ? "目前沒有即時車輛位置，請依班表候車。" : "目前沒有車在路線上。"}
-      </p>
     </>
   );
 }

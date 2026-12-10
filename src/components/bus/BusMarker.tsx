@@ -131,9 +131,6 @@ export function BusMarker({ y, onStop, count, entering, leaving }: MarkerProps) 
         <span style={{ opacity: glow ? 1 : 0, transition: fade }}>
           <StopGlow />
         </span>
-        <span style={{ opacity: glow ? 0 : 1, transition: fade }}>
-          <BusPill />
-        </span>
         {count > 1 && <Count n={count} />}
       </span>
     </span>

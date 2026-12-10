@@ -27,19 +27,23 @@ const RIDE: { k: string; body: ReactNode }[] = [
   { k: "補班日", body: <Phr text="遇行政院人事行政總處補行上班日，依平常上課日班表行駛。" /> },
 ];
 
-export function RideRules() {
+/** 乘車規定卡：標題在卡片裡（班表與規定頁除了頁面標題，文字都收在卡片內） */
+export function RideRules({ titleId }: { titleId?: string }) {
   return (
-    <dl className="numo-card grid gap-3 px-5 py-5">
-      {RIDE.map((r, i) => (
-        <Fragment key={r.k}>
-          {i > 0 && <div aria-hidden="true" className="numo-divider" />}
-          <div className="grid gap-1">
-            <dt className="text-sm font-bold leading-[1.5] text-text-primary">{r.k}</dt>
-            <dd className="text-sm leading-[1.5] text-text-secondary">{r.body}</dd>
-          </div>
-        </Fragment>
-      ))}
-    </dl>
+    <section aria-labelledby={titleId} className="numo-card grid scroll-mt-4 gap-3 px-5 py-5">
+      <h2 id={titleId} className="text-title3 text-text-primary">乘車規定</h2>
+      <dl className="grid gap-3">
+        {RIDE.map((r, i) => (
+          <Fragment key={r.k}>
+            {i > 0 && <div aria-hidden="true" className="numo-divider" />}
+            <div className="grid gap-1">
+              <dt className="text-sm font-bold leading-[1.5] text-text-primary">{r.k}</dt>
+              <dd className="text-sm leading-[1.5] text-text-secondary">{r.body}</dd>
+            </div>
+          </Fragment>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -48,26 +52,29 @@ const link = "font-medium text-text-primary underline underline-offset-4";
 /** 資料來源：班表、規定、即時位置、站牌座標，集中在一處 */
 export function Sources() {
   return (
-    <ul role="list" className="grid gap-1 px-0.5 text-xs leading-[1.5] text-text-secondary">
-      <li>
-        班表與規定：
-        <a className={link} href={SOURCE_URL} target="_blank" rel="noopener">
-          總務處事務組公告（115-1）<span className="sr-only">（另開新視窗）</span>
-        </a>
-      </li>
-      <li>
-        即時位置：
-        <a className={link} href="https://data.taipei/" target="_blank" rel="noopener">
-          臺北市公車動態資訊（開放資料）<span className="sr-only">（另開新視窗）</span>
-        </a>
-        ，約有 1 分鐘延遲，僅供參考。
-      </li>
-      <li>
-        站牌位置：
-        <a className={link} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
-          © OpenStreetMap 貢獻者<span className="sr-only">（另開新視窗）</span>
-        </a>
-      </li>
-    </ul>
+    <section aria-labelledby="sources-title" className="numo-card grid gap-2 px-5 py-5">
+      <h2 id="sources-title" className="text-title3 text-text-primary">資料來源</h2>
+      <ul role="list" className="grid gap-1 text-xs leading-[1.5] text-text-secondary">
+        <li>
+          班表與規定：
+          <a className={link} href={SOURCE_URL} target="_blank" rel="noopener">
+            總務處事務組公告（115-1）<span className="sr-only">（另開新視窗）</span>
+          </a>
+        </li>
+        <li>
+          即時位置：
+          <a className={link} href="https://data.taipei/" target="_blank" rel="noopener">
+            臺北市公車動態資訊（開放資料）<span className="sr-only">（另開新視窗）</span>
+          </a>
+          ，約有 1 分鐘延遲，僅供參考。
+        </li>
+        <li>
+          站牌位置：
+          <a className={link} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
+            © OpenStreetMap 貢獻者<span className="sr-only">（另開新視窗）</span>
+          </a>
+        </li>
+      </ul>
+    </section>
   );
 }
