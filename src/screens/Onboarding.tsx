@@ -181,7 +181,7 @@ function useScript() {
 function Demo() {
   const { step, round, fading } = useScript();
   // 圖例跟著車「看起來」的樣子亮：出發時外型馬上開始變，所以立刻亮「在兩站之間」；
-  // 到站時車要開完（TRAVEL）才變回發光點，圖例也等到那時才換
+  // 到站時綠線收進下一站、綠點長好（TRAVEL）才換回「停在這一站」
   const [shown, setShown] = useState<"stop" | "move">("stop");
   useEffect(() => {
     const t = setTimeout(() => setShown(step.bus.onStop ? "stop" : "move"), step.bus.onStop ? TRAVEL : 0);
@@ -191,7 +191,7 @@ function Demo() {
   return (
     <div className="flex items-center gap-4">
       <div className="w-[164px] transition-opacity" style={{ opacity: fading ? 0 : 1, transitionDuration: `${FADE}ms` }}>
-        <StationRouteMatrix key={round} routes={[{ r: DEMO_ROUTE, c: DEMO_C }]} stations={DEMO_STOPS} dir="up" buses={[step.bus]} now={600} legend={false} />
+        <StationRouteMatrix key={round} routes={[{ r: DEMO_ROUTE, c: DEMO_C }]} stations={DEMO_STOPS} dir="up" buses={[step.bus]} now={600} />
       </div>
       <ul role="list" className="grid gap-4 text-sm text-text-primary">
         <li className={row(shown === "stop")}>
@@ -202,7 +202,7 @@ function Demo() {
         </li>
         <li className={row(shown === "move")}>
           <span className="grid w-9 place-items-center">
-            <span className="h-6 w-1 rounded-full bg-gradient-to-b from-primary-light to-primary shadow-rail" />
+            <span className="h-6 w-1 rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" />
           </span>
           在兩站之間
         </li>

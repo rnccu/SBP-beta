@@ -24,6 +24,13 @@
   --figma-error: #d76264;
   /* 元件層級色（出現在 busComponents 元件內、未列入 Figma 樣式表） */
   --figma-primary-pale: #d4f9e7; /* arrivalStatus：即將進站 */
+  /*
+    綠色只有三階，每階一種意思（docs/polish-1-review.md B4）：
+      綠 1 #59cc95（primary）       車在這裡：停靠中綠點、行駛中綠線、「停靠中」膠囊、選取中的控制項、下一班
+      綠 2 #81edb9（primary-light） 快到了：進站中的下一站、「進站中」膠囊
+      綠 3 #d4f9e7（primary-pale）  提示底色：將進站、有車的路線圓牌、幾分後發車、離你最近的站
+    不再用透明度調出別的綠；灰綠（secondary-surface）只留給既有 UI 元件，路線與班表不用。
+  */
   --figma-stroke: #e3e3e3; /* arrivalStatus：一般框線 */
   --figma-track: #e2e2e2; /* 時刻表軸線 */
 
@@ -267,13 +274,55 @@
 }
 
 /* 路線圖上的車：配不到前一次位置時淡入、離開時淡出 */
-@keyframes bus-in {
-  from {
+
+/* ── 停靠中綠點（綠 1）：圓心對稱的光暈＋凸起高光；脈動是一圈細環，全站同一拍（animation-delay 由 syncDelay 對齊） ── */
+.stop-core {
+  background: var(--figma-primary);
+  box-shadow:
+    0 0 0 3px #59cc9533,
+    0 0 12px 2px #59cc9573,
+    inset 1px 1px 1.5px #ffffff8c,
+    inset -1px -1px 2px #0000001f;
+}
+.stop-ring {
+  box-shadow: 0 0 0 2px var(--figma-primary);
+  opacity: 0;
+  animation: stop-ring 2400ms cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@keyframes stop-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
     opacity: 0;
   }
 }
-@keyframes bus-out {
+/* ── 行駛中綠線上的光澤：圖案每 20px 重複，剛好平移一格後循環，看起來一直往前滑 ── */
+.rail-flow {
+  background: repeating-linear-gradient(180deg, transparent 0 10px, #ffffff73 10px 14px, transparent 14px 20px);
+  animation: rail-flow 800ms linear infinite;
+}
+@keyframes rail-flow {
+  from {
+    transform: translateY(0);
+  }
   to {
+    transform: translateY(20px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stop-ring,
+  .rail-flow {
+    animation: none;
+  }
+}
+
+/* 換方向時路線圖淡入 */
+@keyframes dir-in {
+  from {
     opacity: 0;
   }
 }

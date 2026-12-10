@@ -1,12 +1,10 @@
-// Figma departureSchedule（952:26479）：內凹框裡的「下一班」大字，加上可橫向捲動的時間軸。
-// 每 10 分鐘一格（28px），整點標粗；有班表的路線每班一根綠條，1 路標尖峰／離峰區段。
-// 時間軸只給視覺看；完整時刻另外列在下方可展開的清單，旁白與想看精確時間的人都讀那份。
-import { useEffect, useRef } from "react";
+// 發車時刻（docs/polish-1-review.md B5）：時刻直接寫出來，不再靠左右滑的時間軸估時間。
+//   2、3 路：放大「下一班」＋接下來三班（幾分後），下面依小時列出所有時刻；已過的淡化、下一班用綠 1，
+//            現在之前的小時收起來。
+//   1 路（機動發車）：沒有固定時刻，放大「目前約幾分一班」，下面列出接下來的尖峰／離峰時段。
+// 綠色只用在「下一班／目前時段」，尖峰離峰用文字與粗細區分。
 import { cn } from "@/lib/utils";
 import { fmt, pad, toMins } from "@/logic";
-import { BusInfoTag } from "./BusInfoTags";
-
-const PX = 2.8; // 每分鐘寬度：10 分鐘 = 28px
 
 type Props = {
   /** 有班表的路線 */
@@ -20,182 +18,179 @@ type Props = {
   live: boolean;
 };
 
-export function DepartureSchedule({ times, hours, peaks, freq, now, live }: Props) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const mins = times?.map(toMins) ?? [];
-  const first = times ? mins[0] : toMins(hours![0]);
-  const last = times ? mins[mins.length - 1] : toMins(hours![1]);
-  const start = Math.floor(first / 10) * 10 - 10;
-  const end = Math.ceil(last / 10) * 10 + 10;
-  const x = (m: number) => (m - start) * PX;
+export function DepartureSchedule(p: Props) {
+  return p.times ? <Times {...p} times={p.times} /> : <Periods {...p} />;
+}
 
-  const nextIdx = live && times ? mins.findIndex((m) => m + 3 >= now) : -1;
-  const inService = live && now >= first && now <= last;
-  const peakNow = live && peaks?.some((p) => {
-    const [a, b] = p.split("–").map(toMins);
-    return now >= a && now <= b;
-  });
-  const freqText = (k: string) => freq?.find(([n]) => n === k)?.[1].replace("約 ", "") ?? "";
-
-  // 打開時把「現在」捲到左側附近
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const target = live ? x(Math.min(Math.max(now, start), end)) - 56 : 0;
-    el.scrollLeft = Math.max(0, target);
-  }, [live, start, end]);
-
-  let label: string;
-  let big: string;
-  let tag: string | null = null;
-  if (times) {
-    if (nextIdx >= 0) {
-      label = "下一班";
-      big = times[nextIdx];
-    } else if (live) {
-      label = "今日班次";
-      big = "末班已過";
-    } else {
-      label = "首班";
-      big = times[0];
-    }
-  } else if (inService) {
-    label = "目前";
-    big = "機動發車";
-    tag = peakNow ? `尖峰（${freqText("尖峰時段")}）` : `離峰（${freqText("離峰時段")}）`;
-  } else {
-    label = live && now > last ? "今日班次" : "首班";
-    big = live && now > last ? "末班已過" : hours![0];
-  }
-
-  const ticks: number[] = [];
-  for (let m = start; m <= end; m += 10) ticks.push(m);
-
+function Hero({ label, big, sub }: { label: string; big: string; sub?: string }) {
   return (
-    <div className="grid gap-3">
-      <div className="overflow-hidden rounded-[20px] bg-surface pt-3 shadow-crater">
-        <div className="flex flex-wrap items-center gap-x-3 px-4">
-          <span className="grid leading-[1.5]">
-            <span className="text-xs text-text-secondary">{label}</span>
-            <span className="text-[30px] font-bold leading-tight text-text-primary tnum">{big}</span>
-          </span>
-          {tag && <BusInfoTag tone="frequency">{tag}</BusInfoTag>}
-        </div>
-
-        <div ref={scroller} aria-hidden="true" className="mt-2 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:thin]">
-          <div className="relative mx-4 h-[61px]" style={{ width: x(end) }}>
-            {ticks.map((m) => {
-              const hour = m % 60 === 0;
-              return (
-                <span key={m} className="absolute top-0 grid justify-items-center" style={{ left: x(m), transform: "translateX(-50%)" }}>
-                  <span className={cn("text-[10px] font-medium leading-[1.5] tnum", hour ? "font-semibold text-text-primary" : "text-neutral-02")}>
-                    {hour ? pad(Math.floor(m / 60) % 24) : pad(m % 60)}
-                  </span>
-                  <span className="mt-1 h-9 w-px bg-track" />
-                </span>
-              );
-            })}
-
-            {/* 1 路：服務時間為離峰底色，尖峰時段疊深一階 */}
-            {!times && (
-              <span className="absolute top-[22px] h-9 rounded-md bg-secondary-surface/50" style={{ left: x(first), width: x(last) - x(first) }} />
-            )}
-            {peaks?.map((p) => {
-              const [a, b] = p.split("–").map(toMins);
-              const past = live && now > b;
-              return (
-                <span
-                  key={p}
-                  className={cn("absolute top-[22px] h-9 rounded-md bg-primary-light/70", past && "opacity-40")}
-                  style={{ left: x(a), width: x(b) - x(a) }}
-                />
-              );
-            })}
-
-            {times?.map((t, i) => {
-              const past = live && mins[i] + 3 < now;
-              return (
-                <span
-                  key={t}
-                  className={cn(
-                    "absolute top-[22px] h-9 w-[3px] -translate-x-1/2 rounded-full bg-primary",
-                    i === nextIdx && "w-[5px] shadow-[0_0_8px_var(--color-primary)]",
-                    past && "opacity-30",
-                  )}
-                  style={{ left: x(mins[i]) }}
-                />
-              );
-            })}
-
-            {live && now >= start && now <= end && (
-              <span className="absolute top-[18px] h-11 w-0.5 -translate-x-1/2 rounded-full bg-error" style={{ left: x(now) }} />
-            )}
-          </div>
-        </div>
-      </div>
-
-      <ul role="list" aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-text-secondary">
-        {times ? (
-          <li className="flex items-center gap-2">
-            <i className="h-3 w-[3px] rounded-full bg-primary" />
-            發車時段
-          </li>
-        ) : (
-          <>
-            <li className="flex items-center gap-2">
-              <i className="size-3 rounded-full bg-primary-light/70" />
-              尖峰（{freqText("尖峰時段")}）
-            </li>
-            <li className="flex items-center gap-2">
-              <i className="size-3 rounded-full bg-secondary-surface/50" />
-              離峰（{freqText("離峰時段")}）
-            </li>
-          </>
-        )}
-        {live && (
-          <li className="flex items-center gap-2">
-            <i className="h-3 w-0.5 rounded-full bg-error" />
-            現在 {fmt(now)}
-          </li>
-        )}
-      </ul>
-
-      <FullList times={times} peaks={peaks} now={now} live={live} nextIdx={nextIdx} />
+    <div className="grid gap-0.5 rounded-[20px] bg-surface px-4 py-3 shadow-crater">
+      <span className="text-xs text-text-secondary">{label}</span>
+      <span className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-[30px] font-bold leading-tight text-text-primary tnum">{big}</span>
+        {sub && <span className="text-sm font-medium text-text-secondary tnum">{sub}</span>}
+      </span>
     </div>
   );
 }
 
-/** 完整時刻（可展開）：時間軸看不出精確分鐘，這份清單是給要對時間與旁白使用者的 */
-function FullList({ times, peaks, now, live, nextIdx }: { times?: string[]; peaks?: string[]; now: number; live: boolean; nextIdx: number }) {
-  const items = times ?? peaks ?? [];
+const inMin = (d: number) => (d <= 0 ? "即將發車" : `${d} 分後`);
+
+// ── 2、3 路 ──
+
+function Times({ times, now, live }: Props & { times: string[] }) {
+  const mins = times.map(toMins);
+  // 發車後 3 分鐘內仍算「這一班」（還來得及看到車），和路線列表的判斷一致
+  const next = live ? mins.findIndex((m) => m + 3 >= now) : -1;
+  const after = next >= 0 ? times.slice(next + 1, next + 4) : [];
+  const done = live && next < 0;
+
+  const hours = new Map<number, number[]>();
+  times.forEach((t, i) => {
+    const h = Math.floor(mins[i] / 60);
+    hours.set(h, [...(hours.get(h) ?? []), i]);
+  });
+  const curH = Math.floor(now / 60);
+  const rows = [...hours];
+  // 今天的班表：現在這一小時之前的收起來（全部都過了就全部顯示）
+  const split = live && !done ? rows.findIndex(([h]) => h >= curH) : 0;
+  const early = split > 0 ? rows.slice(0, split) : [];
+  const rest = split > 0 ? rows.slice(split) : rows;
+
+  const state = (i: number) => (i === next ? "next" : live && mins[i] + 3 < now ? "past" : "later");
+  const grid = (list: [number, number[]][]) => (
+    <ul role="list" className="grid gap-2">
+      {list.map(([h, idx]) => (
+        <li key={h} className="grid grid-cols-[28px_1fr] items-center gap-2">
+          <span className={cn("text-sm font-bold tnum", live && h === curH ? "text-text-primary" : "text-text-tertiary")}>
+            {pad(h % 24)}
+            <span className="sr-only">點</span>
+          </span>
+          <span className="flex flex-wrap gap-1.5">
+            {idx.map((i) => (
+              <Chip key={i} t={times[i]} state={state(i)} />
+            ))}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <details className="group select-text">
-      <summary className="flex cursor-pointer list-none items-center gap-1 px-1 text-sm font-medium text-text-secondary [&::-webkit-details-marker]:hidden">
-        <span className="transition-transform group-open:rotate-90" aria-hidden="true">›</span>
-        {times ? "完整時刻表" : "尖峰時段"}
-      </summary>
-      <ul role="list" className={cn("mt-2 grid gap-1.5", times ? "grid-cols-[repeat(auto-fill,minmax(4rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]")}>
-        {items.map((t, i) => {
-          const [a, b] = t.split("–").map(toMins);
-          const end = b ?? a + 3;
-          const past = live && end < now;
-          const cur = times ? i === nextIdx : live && now >= a && now <= end;
-          return (
-            <li
-              key={t}
-              className={cn(
-                "rounded-full py-1.5 text-center text-sm tnum",
-                cur ? "bg-primary font-bold text-text-primary shadow-tag-strong" : past ? "text-text-tertiary" : "bg-surface text-text-primary shadow-tag",
-              )}
-            >
-              {cur && <span className="sr-only">{times ? "下一班 " : "目前尖峰 "}</span>}
-              <span aria-hidden={!times}>{t}</span>
-              {!times && <span className="sr-only">{t.replace("–", " 至 ")}</span>}
-              {past && <span className="sr-only">，已過</span>}
+    <div className="grid gap-3">
+      {next >= 0 ? (
+        <Hero label="下一班" big={times[next]} sub={inMin(mins[next] - now)} />
+      ) : (
+        <Hero label={done ? "今日班次" : "首班"} big={done ? "末班已過" : times[0]} />
+      )}
+      {after.length > 0 && (
+        <ol role="list" aria-label="接下來的班次" className="grid">
+          {after.map((t, k) => (
+            <li key={t} className={cn("flex items-center justify-between px-1 py-2", k > 0 && "border-t border-white")}>
+              <span className="text-base font-bold text-text-primary tnum">{t}</span>
+              <span className="text-sm text-text-secondary tnum">{inMin(toMins(t) - now)}</span>
             </li>
-          );
-        })}
-      </ul>
-    </details>
+          ))}
+        </ol>
+      )}
+      <div className="grid gap-2">
+        <span className="px-1 text-xs font-bold text-text-secondary">全日 {times.length} 班</span>
+        {early.length > 0 && (
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-1 px-1 pb-2 text-xs font-medium text-text-secondary [&::-webkit-details-marker]:hidden">
+              <span className="transition-transform group-open:rotate-90" aria-hidden="true">
+                ›
+              </span>
+              更早的 {early.length} 個小時
+            </summary>
+            {grid(early)}
+          </details>
+        )}
+        {grid(rest)}
+      </div>
+    </div>
+  );
+}
+
+function Chip({ t, state }: { t: string; state: "past" | "next" | "later" }) {
+  return (
+    <span
+      className={cn(
+        "min-w-11 rounded-full px-2 py-1 text-center text-sm tnum",
+        state === "past" && "text-text-tertiary line-through decoration-text-tertiary/60",
+        state === "later" && "bg-surface text-text-primary shadow-tag",
+        state === "next" && "bg-primary font-bold text-text-primary shadow-tag-strong",
+      )}
+    >
+      {state === "next" && <span className="sr-only">下一班 </span>}
+      <span aria-hidden="true">{t.slice(3)}</span>
+      <span className="sr-only">{t}</span>
+      {state === "past" && <span className="sr-only">，已過</span>}
+    </span>
+  );
+}
+
+// ── 1 路：機動發車 ──
+
+function Periods({ hours, peaks, freq, now, live }: Props) {
+  const [s, e] = hours!.map(toMins);
+  const every = (peak: boolean) => freq?.find(([k]) => k === (peak ? "尖峰時段" : "離峰時段"))?.[1].replace("鐘一班", "") ?? "";
+  const segs: { a: number; b: number; peak: boolean }[] = [];
+  let cur = s;
+  for (const [a, b] of (peaks ?? []).map((x) => x.split("–").map(toMins))) {
+    if (a > cur) segs.push({ a: cur, b: a, peak: false });
+    segs.push({ a, b, peak: true });
+    cur = b;
+  }
+  if (cur < e) segs.push({ a: cur, b: e, peak: false });
+
+  const idx = live ? segs.findIndex((g) => now >= g.a && now < g.b) : -1;
+  const done = live && now >= e;
+  // 今天：從目前時段（或下一個時段）開始列；其他日子列全部
+  const from = live ? Math.max(0, idx >= 0 ? idx : segs.findIndex((g) => g.a > now)) : 0;
+  const shown = done ? [] : segs.slice(from);
+  const head = shown.slice(0, 5);
+  const more = shown.slice(5);
+
+  const row = (g: (typeof segs)[number], first: boolean) => {
+    const isNow = idx >= 0 && segs[idx] === g;
+    return (
+      <li key={g.a} className={cn("grid grid-cols-[104px_1fr_auto] items-center gap-2 px-1 py-2", !first && "border-t border-white")}>
+        <span className={cn("text-sm tnum", isNow ? "font-bold text-text-primary" : "text-text-secondary")}>
+          {isNow && <span className="sr-only">目前 </span>}
+          {fmt(g.a)}–{fmt(g.b)}
+        </span>
+        <span className={cn("text-sm", g.peak ? "font-bold text-text-primary" : "text-text-secondary")}>{g.peak ? "尖峰" : "離峰"}</span>
+        <span className="text-sm text-text-secondary">{every(g.peak)}</span>
+      </li>
+    );
+  };
+
+  return (
+    <div className="grid gap-3">
+      {idx >= 0 ? (
+        <Hero label="目前" big={`${every(segs[idx].peak)}一班`} sub={`${segs[idx].peak ? "尖峰" : "離峰"}，到 ${fmt(segs[idx].b)}`} />
+      ) : (
+        <Hero label={done ? "今日班次" : "首班"} big={done ? "末班已過" : fmt(s)} />
+      )}
+      {head.length > 0 && (
+        <ol role="list" aria-label="發車時段" className="grid">
+          {head.map((g, k) => row(g, k === 0))}
+        </ol>
+      )}
+      {more.length > 0 && (
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-1 px-1 text-xs font-medium text-text-secondary [&::-webkit-details-marker]:hidden">
+            <span className="transition-transform group-open:rotate-90" aria-hidden="true">
+              ›
+            </span>
+            之後的 {more.length} 個時段
+          </summary>
+          <ol role="list" className="mt-1 grid">
+            {more.map((g, k) => row(g, k === 0))}
+          </ol>
+        </details>
+      )}
+    </div>
   );
 }

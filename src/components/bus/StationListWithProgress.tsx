@@ -4,8 +4,9 @@
 // 兩站中間的「行駛中」標示剛好落在分隔線的高度（列頂 + 69px）。
 // Figma 的 busRouteProgress 是固定 4 站的 SVG；本專案各路線站數不同，改用同樣的內凹陰影以 CSS 逐站組出。
 import type { ReactNode } from "react";
-import progressIng from "@/assets/bus/progress-ing.png";
-import stateAtStation from "@/assets/bus/state-at-station.svg";
+import { useState } from "react";
+import { StopGlow } from "./BusMarker";
+import { FLOW, syncDelay } from "./motion";
 import { ArrivalStatus, type ArrivalTone } from "./ArrivalStatus";
 import { BusTypeIndicator } from "./BusTypeIndicator";
 import { groupSpots, MARK_TEXT, marksOf, type BusSpot, type Mark } from "./realtime";
@@ -29,7 +30,7 @@ type Props = {
   labelledBy?: string;
 };
 
-const ARRIVAL: Record<Mark, ArrivalTone> = { stop: "active", arriving: "active", soon: "pale" };
+const ARRIVAL: Record<Mark, ArrivalTone> = { stop: "active", arriving: "arriving", soon: "pale" };
 
 export function StationListWithProgress({ stops, spots, departure, subOf, turnIndex, labelledBy }: Props) {
   const marks = marksOf(stops.length, spots);
@@ -93,18 +94,12 @@ export function StationListWithProgress({ stops, spots, departure, subOf, turnIn
   );
 }
 
-/** 有車行駛的軸線段：疊上 Figma 的綠色進度材質（原圖為橫向 36×4，轉 90° 後拉長） */
+/** 有車行駛的軸線段：和首頁路線圖同一條綠線（綠 1），線上光澤往前滑、全站同一拍 */
 function LiveSegment({ top, height }: { top: number; height: number }) {
+  const [delay] = useState(() => syncDelay(FLOW));
   return (
-    <span className="absolute z-[1] w-1 overflow-hidden rounded-[12px] shadow-rail" style={{ left: RAIL_X, top, height }}>
-      <img
-        src={progressIng}
-        alt=""
-        width={36}
-        height={4}
-        className="absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 -rotate-90"
-        style={{ width: height, height: 4 }}
-      />
+    <span className="absolute z-[1] w-1 overflow-hidden rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" style={{ left: RAIL_X, top, height }}>
+      <span className="rail-flow absolute inset-x-0 -top-5 bottom-0" style={{ animationDelay: delay }} />
     </span>
   );
 }
@@ -114,10 +109,8 @@ function RealtimeBusState({ here }: { here: boolean }) {
   return (
     <span className="absolute z-[2] size-5" style={{ left: RAIL_X - 8, top: CENTER - 10 }}>
       <span className="absolute inset-0 rounded-full bg-surface shadow-dimple" />
-      {here && (
-        // SVG 含光暈，原始尺寸 66.731，圓點位於 (29.42, 29.42)；照 Figma 的 inset -147.1% 對齊
-        <img src={stateAtStation} alt="" width={66.731} height={66.731} className="absolute max-w-none" style={{ left: -29.42, top: -29.42 }} />
-      )}
+      {/* 停靠中：和首頁路線圖同一顆綠點（綠 1、全站同步脈動） */}
+      {here && <StopGlow className="absolute left-0.5 top-0.5" />}
     </span>
   );
 }

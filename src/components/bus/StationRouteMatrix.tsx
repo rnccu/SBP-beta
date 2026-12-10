@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { groupSpots, MARK_TEXT, marksOf, spotsOf, stopsOf, type Dir, type Mark } from "./realtime";
 import { routeHref, routeStatus } from "./model";
 import { RouteBadge } from "./RouteBadge";
-import { BusMarker, TrailLeg, useTracked, type Spot } from "./BusMarker";
+import { RailCar, progressOf, useTracked, type Spot } from "./BusMarker";
 import { MOVE } from "./motion";
 
 const ROW = 52; // 每列高度
@@ -27,13 +27,11 @@ type Props = {
   dir: Dir;
   buses: LiveBus[] | null;
   now: number;
-  /** 下方圖例；介紹頁自己有圖例所以關掉 */
-  legend?: boolean;
   /** 離使用者最近的站（有同意定位、且在 300 公尺內才有） */
   here?: string | null;
 };
 
-export function StationRouteMatrix({ routes, stations, dir, buses, now, legend = true, here }: Props) {
+export function StationRouteMatrix({ routes, stations, dir, buses, now, here }: Props) {
   const rowOf = (s: string) => stations.indexOf(s);
   const cols = routes.map(({ r, c }) => {
     const list = stopsOf(r, dir);
@@ -55,7 +53,8 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
 
   return (
     <div className="numo-card px-3 pb-3 pt-4">
-      <div className="relative grid" style={grid}>
+      {/* 換方向：兩組站點不同，不做位置動畫，整張圖重建後 300ms 淡入（減少動態效果時不淡入） */}
+      <div key={dir} className="relative grid motion-safe:animate-[dir-in_300ms_cubic-bezier(.4,0,.2,1)]" style={grid}>
         {/* 路線圓牌：放在各自軸線的頂端，點了看該路線詳細 */}
         <span aria-hidden="true" />
         {cols.map(({ r, head, live }) => (
@@ -122,7 +121,6 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
         ))}
       </div>
 
-      {legend && here && <Legend here />}
     </div>
   );
 }
@@ -133,29 +131,20 @@ const yOf = (row: number) => row * ROW + C;
 /** 一條路線的軸線、站點、綠色路段與車 */
 function RouteRail({ rows, state, groups, faded, closed }: { rows: number[]; state: Map<number, Mark>; groups: Spot[]; faded: boolean; closed: boolean }) {
   const buses = useTracked(groups);
+  const ys = rows.map(yOf);
   const first = Math.min(...rows);
   const last = Math.max(...rows);
   return (
     <div className={cn("absolute inset-0 transition-opacity", faded && (closed ? "opacity-35" : "opacity-60"))} style={{ transitionDuration: `${MOVE}ms` }}>
       {/* 軌道：起訖站之間，沒停的站只有線穿過 */}
       <span className="absolute left-1/2 w-1 -translate-x-1/2 rounded-full bg-surface shadow-dimple" style={{ top: yOf(first), height: (last - first) * ROW }} />
-      {/* 跟在車後的綠色路段：行駛中從出發站長到車的位置；到站後補滿整段再淡出 */}
-      {buses.map((b) => {
-        // 停在站上的車只有「這次剛開到」才畫（剛打開頁面就停在站上的車沒有走過的路段）
-        if (b.leaving || (b.onStop && !b.moved)) return null;
-        const from = b.onStop ? b.at - 1 : b.at;
-        if (from < 0) return null;
-        const top = yOf(rows[from]);
-        const length = b.onStop ? yOf(rows[b.at]) - top : ROW / 2;
-        return <TrailLeg key={`${b.id}-${from}`} top={top} length={length} fading={b.onStop} />;
-      })}
-      {/* 站點；行駛中時下一站是淡綠的「進站中」 */}
+      {/* 站點；行駛中時下一站是亮綠（綠 2）的「進站中」 */}
       {rows.map((row) => (
         <StationDot key={row} top={yOf(row)} mark={state.get(row)} />
       ))}
-      {/* 車：停靠在站的中心；行駛中固定在離站後半列（跨過不停靠站的長段若放正中間，會壓在中間那站上） */}
+      {/* 車：綠線＋綠點，位置由進度 q 決定；行駛中綠線停在離站後半列（跨過不停靠站的長段若畫到正中間，會壓在中間那站上） */}
       {buses.map((b) => (
-        <BusMarker key={b.id} y={b.onStop ? yOf(rows[b.at]) : yOf(rows[b.at]) + ROW / 2} onStop={b.onStop} count={b.count} entering={b.entering} leaving={b.leaving} />
+        <RailCar key={b.id} ys={ys} half={ROW / 2} q={progressOf(b)} count={b.count} present={!b.leaving} entering={b.entering} />
       ))}
     </div>
   );
@@ -173,8 +162,6 @@ function StationDot({ top, mark }: { top: number; mark?: Mark }) {
   );
 }
 
-/** 圖例：唯一的說明文字，放在路線圖下方 */
-
 /** 離你最近的站：iOS location.fill 風格的圓角定位箭頭，深灰（不用綠色，避免和車的綠點混淆） */
 function LocationArrow({ className }: { className?: string }) {
   return (
@@ -190,19 +177,3 @@ function LocationArrow({ className }: { className?: string }) {
   );
 }
 
-// 圖例只說明「離你最近的站」；車的狀態（停靠、行駛、進站）看圖就懂，不另外解說
-function Legend({ here }: { here: boolean }) {
-  const item = "flex items-center gap-1.5";
-  return (
-    <ul role="list" aria-hidden="true" className="mt-4 flex flex-wrap gap-x-3.5 gap-y-1.5 px-1 text-[11px] text-text-secondary">
-      {here && (
-        <li className={item}>
-          <span className="grid size-4 place-items-center rounded-full border border-white bg-primary-pale shadow-tag">
-            <LocationArrow className="size-2.5 text-text-primary" />
-          </span>
-          離你最近的站
-        </li>
-      )}
-    </ul>
-  );
-}
