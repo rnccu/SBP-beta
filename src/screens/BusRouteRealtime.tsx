@@ -10,10 +10,10 @@ import { SectionTitle } from "@/components/bus/BusRouteList";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
 import { StationListWithProgress } from "@/components/bus/StationListWithProgress";
 import { routeOn, routeStatus } from "@/components/bus/model";
-import { defaultDir, dirLabel, routeTitle, spotsOf, stopsOf, type Dir } from "@/components/bus/realtime";
+import { dirLabel, routeTitle, stopsOf, type Dir } from "@/components/bus/realtime";
+import type { RouteVehicles } from "@/components/bus/vehicles";
 import type { Route } from "@/data";
 import type { Computed } from "@/logic";
-import type { LiveBus } from "@/live";
 
 type Props = {
   no: string;
@@ -21,14 +21,15 @@ type Props = {
   today?: { r: Route; c: Computed };
   now: number;
   isWeekend: boolean;
-  buses: LiveBus[] | null;
+  /** 這條路線的車輛位置（vehicles.ts），和首頁讀同一份 */
+  vehicles: RouteVehicles;
   onBack: () => void;
   testSlot?: ReactNode;
   /** 寬螢幕首頁右欄：不要頁首，即時和班表在夠寬時左右並排 */
   embedded?: boolean;
 };
 
-export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, testSlot, embedded }: Props) {
+export function BusRouteRealtime({ no, today, now, isWeekend, vehicles, onBack, testSlot, embedded }: Props) {
   const title = routeTitle({ no });
   // 班表卡：今天有行駛就給今天的，否則給另一種日子的
   const sched = routeOn(no, isWeekend) ?? routeOn(no, !isWeekend);
@@ -47,7 +48,7 @@ export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, tes
       <section aria-labelledby="selected-title" className="flex flex-col gap-3">
         <SectionTitle id="selected-title">{title}</SectionTitle>
         <div className="grid items-start gap-5 min-[1200px]:grid-cols-2">
-          <div className="flex flex-col gap-4">{today ? <Live today={today} now={now} buses={buses} /> : notice}</div>
+          <div className="flex flex-col gap-4">{today ? <Live today={today} now={now} v={vehicles} /> : notice}</div>
           {sched && <div className="flex flex-col gap-3">{info}</div>}
         </div>
       </section>
@@ -70,7 +71,7 @@ export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, tes
       {testSlot}
       <main className="flex flex-col gap-5 px-2.5 pb-4 pt-3">
         {today ? (
-          <Live today={today} now={now} buses={buses} />
+          <Live today={today} now={now} v={vehicles} />
         ) : (
           notice
         )}
@@ -85,11 +86,10 @@ export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, tes
   );
 }
 
-function Live({ today: { r, c }, now, buses }: { today: { r: Route; c: Computed }; now: number; buses: LiveBus[] | null }) {
-  const mine = buses?.filter((b) => b.no === r.no) ?? [];
-  const [dir, setDir] = useState<Dir>(() => defaultDir(r, buses));
+function Live({ today: { r, c }, now, v }: { today: { r: Route; c: Computed }; now: number; v: RouteVehicles }) {
+  const [dir, setDir] = useState<Dir>(() => v.dir);
   const stops = stopsOf(r, dir);
-  const spots = spotsOf(r, dir, mine);
+  const spots = v.spots[dir];
   const st = routeStatus(r, c, now);
 
   const sub = (i: number) => {
@@ -107,6 +107,7 @@ function Live({ today: { r, c }, now, buses }: { today: { r: Route; c: Computed 
           { value: "up", label: dirLabel(r, "up") },
           { value: "down", label: dirLabel(r, "down") },
         ]}
+        busy={{ up: v.spots.up.length > 0, down: v.spots.down.length > 0 }}
       />
       <h2 id="stops-title" className="sr-only">
         {dirLabel(r, dir)}的停靠站與即時位置

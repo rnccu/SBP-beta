@@ -39,11 +39,11 @@ if (import.meta.env.DEV) {
   }
 }
 
-type BusData = { BusID: string; DutyStatus: string; BusStatus: string; DataTime: string };
-type BusEvent = { BusID: string; StopID: string; CarOnStop: string; DataTime: string };
+export type BusData = { BusID: string; DutyStatus: string; BusStatus: string; DataTime: string };
+export type BusEvent = { BusID: string; StopID: string; CarOnStop: string; DataTime: string };
 
 // 資料時間是臺北時間，不依使用者手機的時區
-const age = (t: string) => Date.now() - new Date(t.replace(" ", "T") + "+08:00").getTime();
+const ageAt = (now: number, t: string) => now - new Date(t.replace(" ", "T") + "+08:00").getTime();
 
 async function load<T>(name: string): Promise<T[]> {
   const res = await fetch(`${BASE}${name}.gz`, { cache: "no-store" });
@@ -53,29 +53,60 @@ async function load<T>(name: string): Promise<T[]> {
   return JSON.parse(text.replace(/^﻿/, "")).BusInfo ?? [];
 }
 
-export async function fetchLive(): Promise<LiveBus[]> {
-  const [gps, events] = await Promise.all([load<BusData>("GetBusData"), load<BusEvent>("GetBusEvent")]);
+/**
+ * 抓一次資料。memory 是上一輪各車的 GPS 列：實測 GetBusData 偶爾漏掉某台車 1～2 輪（事件還在），
+ * 直接照新資料畫會讓車消失再出現在前面（像瞬移），所以漏掉時沿用上一筆 GPS 列，仍受 GPS_MAX_AGE（3 分鐘）限制。
+ */
+export async function fetchLive(memory?: Map<string, BusData>): Promise<LiveBus[]> {
+  const [fresh, events] = await Promise.all([load<BusData>("GetBusData"), load<BusEvent>("GetBusEvent")]);
+  const gps = memory ? mergeGps(memory, fresh) : fresh;
+  return parseLive(gps, events, Date.now());
+}
+
+/** 新 GPS 列蓋過舊的；這輪沒出現的車沿用上一輪（記憶也一併更新） */
+export function mergeGps(memory: Map<string, BusData>, fresh: BusData[]): BusData[] {
+  for (const g of fresh) memory.set(g.BusID, g);
+  return [...memory.values()];
+}
+
+/** 原始資料 → 政大校車的位置。純函式（不抓資料），回放錄下來的資料驗證時用同一段 */
+export function parseLive(gps: BusData[], events: BusEvent[], now: number): LiveBus[] {
+  const age = (t: string) => ageAt(now, t);
   const eventOf = new Map(events.map((e) => [e.BusID, e]));
   const out: LiveBus[] = [];
   for (const g of gps) {
-    if (g.DutyStatus === "2" || g.BusStatus === "99") continue; // 已收班、非營運
+    if (g.BusStatus === "99") continue; // 非營運
     if (!(age(g.DataTime) < GPS_MAX_AGE)) continue;
     const e = eventOf.get(g.BusID);
     if (!e) continue;
     if (e.CarOnStop !== "1" && !(age(e.DataTime) < MOVING_MAX_AGE)) continue;
     const st = STOP.get(Number(e.StopID));
     if (!st) continue; // 不在政大校車站點（例如跑其他路線）
+    // 已收班：實測司機常在返程半路（例如 3 路百年樓）就切成收班，車上仍有乘客、仍沿路線開回行政大樓，
+    // 所以返程照常畫完；去程（往山上）的收班車不畫
+    if (g.DutyStatus === "2" && st.dir === "up") continue;
     out.push({ no: st.no, dir: st.dir, stop: st.name, onStop: e.CarOnStop === "1" });
   }
   return out;
 }
 
-/** 測試模式用的模擬位置：每條營運中的路線各放一輛上山、一輛下山的車，隨測試時間移動 */
+/**
+ * 測試模式用的模擬位置：每條營運中的路線兩台車，沿「去程接返程」的整圈每分鐘前進一步（停靠 → 離站 → 下一站停靠…），
+ * 兩台相隔半圈。產生的資料和真實資料長得一樣：折返站只用去程站牌回報（離開折返站也是「離開去程折返站」），
+ * 所以能測到折返站兩個方向同時亮、離站接上返程的情況。
+ */
 export function mockLive(routes: { no: string; stops: string[]; down: string[] }[], now: number): LiveBus[] {
-  return routes.flatMap((r, i) => [
-    { no: r.no, dir: "up" as const, stop: r.stops[(now + i) % r.stops.length], onStop: now % 2 === 0 },
-    { no: r.no, dir: "down" as const, stop: r.down[(now + i + 2) % r.down.length], onStop: now % 3 === 0 },
-  ]);
+  return routes.flatMap((r) => {
+    const T = r.stops.length - 1;
+    const loop = [...r.stops, ...r.down.slice(1)];
+    const steps = loop.length * 2 - 1; // 最後一站（返程終點）只停靠，不再離站
+    return [0, Math.floor(steps / 2)].map((offset): LiveBus => {
+      const s = (now + offset) % steps;
+      const p = Math.floor(s / 2);
+      const onStop = s % 2 === 0;
+      return p <= T ? { no: r.no, dir: "up", stop: r.stops[p], onStop } : { no: r.no, dir: "down", stop: r.down[p - T], onStop };
+    });
+  });
 }
 
 /** 營運時間內、頁面在前景時每 10 秒更新；抓不到或瀏覽器不支援時回傳 null，頁面照原本的班表顯示 */
@@ -88,18 +119,25 @@ export function useLive(enabled: boolean): Live {
     }
     let alive = true;
     let lastOk = 0;
+    const memory = new Map<string, BusData>();
+    let busy = false; // 同一時間只有一個請求：回到前景時若上一個請求還沒回來，不另開一條輪詢
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       clearTimeout(timer);
-      if (document.visibilityState !== "visible") return; // 背景時不抓，回到前景再抓
+      if (busy || document.visibilityState !== "visible") return; // 背景時不抓，回到前景再抓
+      busy = true;
+      const started = Date.now();
       try {
-        const buses = await fetchLive();
+        const buses = await fetchLive(memory);
         lastOk = Date.now();
         if (alive) setLive({ buses });
       } catch {
+        // 偶爾失敗：1 分鐘內沿用上一筆，超過才清掉（畫面回到只看班表）
         if (alive && Date.now() - lastOk > KEEP_ON_ERROR) setLive(null);
       }
-      if (alive) timer = setTimeout(tick, POLL_MS);
+      busy = false;
+      // 固定 10 秒一輪（從這次請求開始算），不會因為下載時間累加而越拖越長
+      if (alive) timer = setTimeout(tick, Math.max(0, POLL_MS - (Date.now() - started)));
     };
     const onVisible = () => document.visibilityState === "visible" && tick();
     document.addEventListener("visibilitychange", onVisible);

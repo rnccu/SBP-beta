@@ -6,6 +6,7 @@ import logo from "@/assets/logo-buswhere.svg";
 import { Phr } from "@/components/bus/Phr";
 import { StopGlow } from "@/components/bus/BusMarker";
 import { StationRouteMatrix } from "@/components/bus/StationRouteMatrix";
+import { buildVehicles } from "@/components/bus/vehicles";
 import { FADE, TRAVEL } from "@/components/bus/motion";
 import { BUS_DATA } from "@/data";
 import type { Computed } from "@/logic";
@@ -191,7 +192,7 @@ function Demo() {
   return (
     <div className="flex items-center gap-4">
       <div className="w-[164px] transition-opacity" style={{ opacity: fading ? 0 : 1, transitionDuration: `${FADE}ms` }}>
-        <StationRouteMatrix key={round} routes={[{ r: DEMO_ROUTE, c: DEMO_C }]} stations={DEMO_STOPS} dir="up" buses={[step.bus]} now={600} />
+        <StationRouteMatrix key={round} routes={[{ r: DEMO_ROUTE, c: DEMO_C }]} stations={DEMO_STOPS} dir="up" vehicles={buildVehicles([DEMO_ROUTE], [step.bus])} now={600} />
       </div>
       <ul role="list" className="grid gap-4 text-sm text-text-primary">
         <li className={row(shown === "stop")}>

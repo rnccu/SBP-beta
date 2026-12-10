@@ -7,9 +7,9 @@
 import type { CSSProperties } from "react";
 import type { Route } from "@/data";
 import type { Computed } from "@/logic";
-import type { LiveBus } from "@/live";
+import type { Vehicles } from "./vehicles";
 import { cn } from "@/lib/utils";
-import { groupSpots, MARK_TEXT, marksOf, spotsOf, stopsOf, type Dir, type Mark } from "./realtime";
+import { groupSpots, MARK_TEXT, marksOf, stopsOf, type Dir, type Mark } from "./realtime";
 import { routeHref, routeStatus } from "./model";
 import { RouteBadge } from "./RouteBadge";
 import { RailCar, progressOf, useTracked, type Spot } from "./BusMarker";
@@ -25,19 +25,19 @@ type Props = {
   routes: { r: Route; c: Computed }[];
   stations: string[];
   dir: Dir;
-  buses: LiveBus[] | null;
+  /** 已整理好的車輛位置（vehicles.ts），和路線頁、路線摘要讀同一份 */
+  vehicles: Vehicles;
   now: number;
   /** 離使用者最近的站（有同意定位、且在 300 公尺內才有） */
   here?: string | null;
 };
 
-export function StationRouteMatrix({ routes, stations, dir, buses, now, here }: Props) {
+export function StationRouteMatrix({ routes, stations, dir, vehicles, now, here }: Props) {
   const rowOf = (s: string) => stations.indexOf(s);
   const cols = routes.map(({ r, c }) => {
     const list = stopsOf(r, dir);
     const rows = list.map(rowOf);
-    const mine = buses?.filter((b) => b.no === r.no) ?? [];
-    const spots = spotsOf(r, dir, mine);
+    const spots = vehicles[r.no]?.spots[dir] ?? [];
     const marks = marksOf(list.length, spots);
     const groups = groupSpots(spots);
     // 每一列的狀態（以合併後的列索引）

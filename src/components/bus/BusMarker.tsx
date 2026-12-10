@@ -133,12 +133,13 @@ export function plan(q0: number, q1: number) {
   pieces.forEach((p) => (p.ms *= k));
   return { pieces, total: total * k };
 }
-export function qAt(pieces: { a: number; b: number; ms: number }[], t: number) {
+/** 沒有任何路段（原地不動，例如車剛出現、只是淡入淡出）時停在 rest；之前這裡回傳 0，車一出現就被畫到第一站 */
+export function qAt(pieces: { a: number; b: number; ms: number }[], t: number, rest: number) {
   for (const p of pieces) {
     if (t <= p.ms) return p.a + (p.b - p.a) * (p.ms ? t / p.ms : 1);
     t -= p.ms;
   }
-  return pieces.length ? pieces[pieces.length - 1].b : 0;
+  return pieces.length ? pieces[pieces.length - 1].b : rest;
 }
 
 type CarProps = { ys: number[]; half: number; q: number; count: number; present: boolean; entering?: boolean };
@@ -187,7 +188,7 @@ export function RailCar({ ys, half, q, count, present, entering }: CarProps) {
     return onFrame((now) => {
       const t = now - t0;
       cur.current = {
-        q: qAt(pieces, t),
+        q: qAt(pieces, t, q),
         a: aMs ? from.a + (a1 - from.a) * ease(clamp01(t / aMs)) : a1,
       };
       paint();

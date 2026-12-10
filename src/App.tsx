@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BUS_DATA } from "./data";
 import { compute, fmt } from "./logic";
 import { mockLive, useLive, type LiveBus } from "./live";
+import { NO_VEHICLES, buildVehicles } from "./components/bus/vehicles";
 import { TestPanel, type Override } from "./TestPanel";
 import { BusRouteRealtime } from "./screens/BusRouteRealtime";
 import { Onboarding } from "./screens/Onboarding";
@@ -99,6 +100,8 @@ export default function App() {
     .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
     .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true }));
   const buses = fetched || parked.length ? [...(fetched ?? []), ...parked] : null;
+  // 車輛位置只在這裡算一次（vehicles.ts）：首頁路線圖、路線摘要、路線頁、方向切換器都讀這一份，不再各算各的
+  const vehicles = useMemo(() => buildVehicles(routes, buses), [routes, buses]);
 
   const today: Mode = isWeekend ? "weekend" : "weekday";
 
@@ -143,7 +146,7 @@ export default function App() {
         today={computed.find(({ r }) => r.no === validRoute)}
         now={now}
         isWeekend={isWeekend}
-        buses={buses}
+        vehicles={vehicles[validRoute] ?? NO_VEHICLES}
         onBack={back}
         testSlot={testSlot}
       />
@@ -163,7 +166,7 @@ export default function App() {
     );
   } else {
     screen = (
-      <StationsOverview computed={computed} isWeekend={isWeekend} now={now} buses={buses} testSlot={testSlot} selected={wide ? selected : undefined} />
+      <StationsOverview computed={computed} isWeekend={isWeekend} now={now} vehicles={vehicles} testSlot={testSlot} selected={wide ? selected : undefined} />
     );
   }
 
