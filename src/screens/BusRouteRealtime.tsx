@@ -77,8 +77,7 @@ export function BusRouteRealtime({ no, today, now, isWeekend, buses, onBack, tes
 
         {sched && (
           <div className="flex scroll-mt-4 flex-col gap-3 px-1.5" id="route-info">
-            <SectionTitle>班表</SectionTitle>
-            {info}
+            <BusRouteInfo r={sched.info} now={now} live={!!today} heading="班表" />
           </div>
         )}
       </main>

@@ -78,9 +78,11 @@ type Props = {
   live: boolean;
   /** 班表與規定頁：顯示路線標題與停靠站 */
   overview?: boolean;
+  /** 路線頁：卡片內的標題（例如「班表」），標題不放在卡片外 */
+  heading?: string;
 };
 
-export function BusRouteInfo({ r, now, live, overview }: Props) {
+export function BusRouteInfo({ r, now, live, overview, heading }: Props) {
   const rows: { k: string; body: ReactNode }[] = [
     {
       k: "服務時間",
@@ -115,10 +117,11 @@ export function BusRouteInfo({ r, now, live, overview }: Props) {
           </span>
         </a>
       )}
+      {heading && <h2 className="text-title3 text-text-primary">{heading}</h2>}
       <dl className="grid gap-3">
         {rows.map((row, i) => (
           <Fragment key={row.k}>
-            {(i > 0 || overview) && <div aria-hidden="true" className="numo-divider" />}
+            {(i > 0 || overview || heading) && <div aria-hidden="true" className="numo-divider" />}
             <InfoRow k={row.k}>{row.body}</InfoRow>
           </Fragment>
         ))}
