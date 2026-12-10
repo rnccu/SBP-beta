@@ -5,7 +5,6 @@
 // 版面：CSS grid 只用來定位（每列等高 ROW）；每條路線的軸線與標示畫在一個絕對定位的覆蓋層，
 // 用 gridColumn／gridRow 對齊到那條軸。旁白讀的是站點清單，每站列出各路線狀態（sr-only），覆蓋層對旁白隱藏。
 import type { CSSProperties } from "react";
-import { MapPin } from "lucide-react";
 import type { Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
@@ -83,9 +82,9 @@ export function StationRouteMatrix({ routes, stations, dir, buses, now, legend =
                     {/* 綠底是墊在後面的一層，不佔位置，不會推動站名 */}
                     <span
                       aria-hidden="true"
-                      className="absolute -inset-y-1 -start-1 -end-2 rounded-full bg-primary-pale shadow-[inset_0_0_0_1.5px_var(--color-primary)]"
+                      className="absolute -inset-y-1 -start-1 -end-2 rounded-full border border-white bg-primary-pale shadow-tag"
                     />
-                    <MapPin aria-hidden="true" className="absolute start-0.5 size-3.5 fill-primary text-text-primary" strokeWidth={2.25} />
+                    <LocationArrow className="absolute start-[3px] size-3.5 text-text-primary" />
                   </>
                 )}
                 <span className="relative line-clamp-2">{s}</span>
@@ -175,6 +174,22 @@ function StationDot({ top, mark }: { top: number; mark?: Mark }) {
 }
 
 /** 圖例：唯一的說明文字，放在路線圖下方 */
+
+/** 離你最近的站：iOS location.fill 風格的圓角定位箭頭，深灰（不用綠色，避免和車的綠點混淆） */
+function LocationArrow({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className={className}>
+      <path
+        d="M13.6 2.4 2.9 6.9c-.7.3-.6 1.3.1 1.5l4 1 1 4c.2.7 1.2.8 1.5.1l4.5-10.7c.3-.5-.2-1-.4-.4Z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 // 圖例只說明「離你最近的站」；車的狀態（停靠、行駛、進站）看圖就懂，不另外解說
 function Legend({ here }: { here: boolean }) {
   const item = "flex items-center gap-1.5";
@@ -182,8 +197,8 @@ function Legend({ here }: { here: boolean }) {
     <ul role="list" aria-hidden="true" className="mt-4 flex flex-wrap gap-x-3.5 gap-y-1.5 px-1 text-[11px] text-text-secondary">
       {here && (
         <li className={item}>
-          <span className="grid size-4 place-items-center rounded-full bg-primary-pale shadow-[inset_0_0_0_1.5px_var(--color-primary)]">
-            <MapPin className="size-2.5 fill-primary text-text-primary" strokeWidth={2.5} />
+          <span className="grid size-4 place-items-center rounded-full border border-white bg-primary-pale shadow-tag">
+            <LocationArrow className="size-2.5 text-text-primary" />
           </span>
           離你最近的站
         </li>
