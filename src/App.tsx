@@ -7,8 +7,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BUS_DATA } from "./data";
 import { compute, fmt } from "./logic";
-import { mockLive, useLive, type LiveBus } from "./live";
-import { NO_VEHICLES, buildVehicles } from "./components/bus/vehicles";
+import { mockLive, useLive } from "./live";
+import { NO_VEHICLES, buildVehicles, withParked } from "./components/bus/vehicles";
 import { TestPanel, type Override } from "./TestPanel";
 import { BusRouteRealtime } from "./screens/BusRouteRealtime";
 import { Onboarding } from "./screens/Onboarding";
@@ -95,11 +95,7 @@ export default function App() {
   const real = useLive(running.length > 0 && !override.on);
   const fetched = override.on ? mockLive(computed.filter(({ c }) => !c.isClosed).map(({ r }) => r), now) : real?.buses ?? null;
   // 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加
-  const parked: LiveBus[] = computed
-    .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= 3)
-    .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
-    .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true }));
-  const buses = fetched || parked.length ? [...(fetched ?? []), ...parked] : null;
+  const buses = withParked(computed, fetched);
   // 車輛位置只在這裡算一次（vehicles.ts）：首頁路線圖、路線摘要、路線頁、方向切換器都讀這一份，不再各算各的
   const vehicles = useMemo(() => buildVehicles(routes, buses), [routes, buses]);
 

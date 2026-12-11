@@ -1,0 +1,28 @@
+/* 開發用檢視頁：好讀好查為主，不套正式頁的視覺 */
+:root { color-scheme: light dark; --bg: #f6f7f8; --fg: #1d2125; --mute: #6b7280; --line: #d9dde2; --card: #fff; --ok: #138a52; --bad: #c0392b; --warn: #a36200; --hl: #e8f7ef; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111417; --fg: #e5e7ea; --mute: #9aa1a9; --line: #2c3238; --card: #181c20; --ok: #4fd18b; --bad: #ff7b6b; --warn: #f0b44c; --hl: #163225; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 -apple-system, "Noto Sans TC", "PingFang TC", sans-serif; }
+code, pre, td, th, .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+header h1 { font-size: 16px; margin: 0; }
+.note { color: var(--warn); font-size: 12px; }
+main { padding: 12px 16px 40px; display: grid; gap: 12px; max-width: 1400px; margin: 0 auto; }
+details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+summary { cursor: pointer; padding: 10px 14px; font-weight: 700; }
+summary small { font-weight: 400; color: var(--mute); margin-left: 8px; }
+details > .body { padding: 0 14px 14px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+th { position: sticky; top: 0; background: var(--card); color: var(--mute); font-weight: 600; }
+tr.hl td { background: var(--hl); }
+.ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .mute { color: var(--mute); }
+button, input, select { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); }
+button { cursor: pointer; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; }
+.kv > :nth-child(odd) { color: var(--mute); }
+pre { margin: 0; max-height: 360px; overflow: auto; background: var(--bg); padding: 8px; border-radius: 6px; }
+h3 { font-size: 13px; margin: 14px 0 6px; }
+.grid2 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.pill { display: inline-block; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; font-size: 11px; }

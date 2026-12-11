@@ -4,13 +4,13 @@
 import { useEffect, useState } from "react";
 import { BUS_DATA } from "./data";
 
-const BASE = "https://tcgbusfs.blob.core.windows.net/blobbus/";
-const POLL_MS = 10_000;
-const GPS_MAX_AGE = 3 * 60_000; // 車機超過 3 分鐘沒回報就當作離線
+export const BASE = "https://tcgbusfs.blob.core.windows.net/blobbus/";
+export const POLL_MS = 10_000;
+export const GPS_MAX_AGE = 3 * 60_000; // 車機超過 3 分鐘沒回報就當作離線
 // 停靠站紀錄只在進站、離站時更新，停在站上的車紀錄會一直停在進站那一刻，所以停靠中不設期限；
 // 離站後超過 10 分鐘都沒有抵達下一站（校園內站距很短），就不再顯示位置
-const MOVING_MAX_AGE = 10 * 60_000;
-const KEEP_ON_ERROR = 60_000; // 偶爾抓取失敗時，沿用 1 分鐘內的上一筆資料，避免畫面閃爍
+export const MOVING_MAX_AGE = 10 * 60_000;
+export const KEEP_ON_ERROR = 60_000; // 偶爾抓取失敗時，沿用 1 分鐘內的上一筆資料，避免畫面閃爍
 
 type Dir = "up" | "down";
 export type LiveBus = { no: string; dir: Dir; stop: string; onStop: boolean };
@@ -21,7 +21,7 @@ export type Live = { buses: LiveBus[] } | null;
 // 3 路下山在動態系統裡多了「行政大樓（風雩樓）」「達賢圖書館」兩站，依正式版路線一律視為抵達行政大樓。
 const S = (no: string, dir: Dir, list: [number, string][]) =>
   list.map(([id, name]) => [id, { no, dir, name }] as const);
-const STOP = new Map<number, { no: string; dir: Dir; name: string }>([
+export const STOP = new Map<number, { no: string; dir: Dir; name: string }>([
   ...S("1", "up", [[127374, "行政大樓"], [129747, "百年樓"], [129748, "藝文中心"], [127375, "好漢坡"]]),
   ...S("1", "down", [[127373, "好漢坡"], [181244, "藝文中心"], [181245, "百年樓"], [181246, "行政大樓"]]),
   ...S("2", "up", [[129749, "行政大樓"], [129750, "百年樓"], [127378, "藝文中心"], [127376, "好漢坡"], [215373, "自強一二三舍"], [181248, "山居學習中心"], [205983, "自強十舍"], [205507, "研創中心"], [205506, "六期運動場"]]),
@@ -39,18 +39,40 @@ if (import.meta.env.DEV) {
   }
 }
 
-export type BusData = { BusID: string; DutyStatus: string; BusStatus: string; DataTime: string };
-export type BusEvent = { BusID: string; StopID: string; CarOnStop: string; DataTime: string };
+export type BusData = { BusID: string; DutyStatus: string; BusStatus: string; DataTime: string; [k: string]: unknown };
+export type BusEvent = { BusID: string; StopID: string; CarOnStop: string; DataTime: string; [k: string]: unknown };
 
 // 資料時間是臺北時間，不依使用者手機的時區
-const ageAt = (now: number, t: string) => now - new Date(t.replace(" ", "T") + "+08:00").getTime();
+export const ageAt = (now: number, t: string) => now - new Date(t.replace(" ", "T") + "+08:00").getTime();
 
-async function load<T>(name: string): Promise<T[]> {
+/** 一次下載的量測（管理員頁用；正式頁不傳，不量） */
+export type LoadStat = { name: string; status: number; gzBytes: number; jsonBytes: number; fetchMs: number; unzipMs: number; parseMs: number; rows: number };
+
+async function load<T>(name: string, stats?: LoadStat[]): Promise<T[]> {
+  const t0 = performance.now();
   const res = await fetch(`${BASE}${name}.gz`, { cache: "no-store" });
-  if (!res.ok || !res.body) throw new Error(`${name} ${res.status}`);
-  // 伺服器回傳原始 gzip 檔，要在瀏覽器解壓
-  const text = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
-  return JSON.parse(text.replace(/^﻿/, "")).BusInfo ?? [];
+  if (!res.ok || !res.body) {
+    stats?.push({ name, status: res.status, gzBytes: 0, jsonBytes: 0, fetchMs: performance.now() - t0, unzipMs: 0, parseMs: 0, rows: 0 });
+    throw new Error(`${name} ${res.status}`);
+  }
+  if (!stats) {
+    // 伺服器回傳原始 gzip 檔，要在瀏覽器解壓
+    const text = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).text();
+    return JSON.parse(text.replace(/^\ufeff/, "")).BusInfo ?? [];
+  }
+  const gz = await res.arrayBuffer();
+  const t1 = performance.now();
+  const text = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  const t2 = performance.now();
+  const rows: T[] = JSON.parse(text.replace(/^\ufeff/, "")).BusInfo ?? [];
+  stats.push({ name, status: res.status, gzBytes: gz.byteLength, jsonBytes: text.length, fetchMs: t1 - t0, unzipMs: t2 - t1, parseMs: performance.now() - t2, rows: rows.length });
+  return rows;
+}
+
+/** 兩支原始資料，不做任何處理 */
+export async function fetchRaw(stats?: LoadStat[]): Promise<{ gps: BusData[]; events: BusEvent[] }> {
+  const [gps, events] = await Promise.all([load<BusData>("GetBusData", stats), load<BusEvent>("GetBusEvent", stats)]);
+  return { gps, events };
 }
 
 /**
@@ -58,7 +80,7 @@ async function load<T>(name: string): Promise<T[]> {
  * 直接照新資料畫會讓車消失再出現在前面（像瞬移），所以漏掉時沿用上一筆 GPS 列，仍受 GPS_MAX_AGE（3 分鐘）限制。
  */
 export async function fetchLive(memory?: Map<string, BusData>): Promise<LiveBus[]> {
-  const [fresh, events] = await Promise.all([load<BusData>("GetBusData"), load<BusEvent>("GetBusEvent")]);
+  const { gps: fresh, events } = await fetchRaw();
   const gps = memory ? mergeGps(memory, fresh) : fresh;
   return parseLive(gps, events, Date.now());
 }
@@ -69,23 +91,34 @@ export function mergeGps(memory: Map<string, BusData>, fresh: BusData[]): BusDat
   return [...memory.values()];
 }
 
+/** 一台車的判斷結果：保留（輸出位置）或丟掉（原因） */
+export type Verdict = { keep: LiveBus; why?: undefined } | { keep?: undefined; why: string };
+
+/**
+ * 一台車（GPS 列＋它的停靠站事件）要不要畫、畫在哪。正式頁（parseLive）與管理員頁（判斷過程）都只用這一段，
+ * 依序檢查，第一個不通過的就是丟掉的原因。
+ */
+export function judge(g: BusData, e: BusEvent | undefined, now: number): Verdict {
+  const age = (t: string) => ageAt(now, t);
+  if (g.BusStatus === "99") return { why: "非營運（BusStatus 99）" };
+  if (!(age(g.DataTime) < GPS_MAX_AGE)) return { why: "GPS 超過 3 分鐘沒更新" };
+  if (!e) return { why: "沒有停靠站事件" };
+  if (e.CarOnStop !== "1" && !(age(e.DataTime) < MOVING_MAX_AGE)) return { why: "離站超過 10 分鐘沒抵達下一站" };
+  const st = STOP.get(Number(e.StopID));
+  if (!st) return { why: "站牌不在政大校車對照表（其他路線）" };
+  // 已收班：實測司機常在返程半路（例如 3 路百年樓）就切成收班，車上仍有乘客、仍沿路線開回行政大樓，
+  // 所以返程照常畫完；去程（往山上）的收班車不畫
+  if (g.DutyStatus === "2" && st.dir === "up") return { why: "去程的收班車（DutyStatus 2）" };
+  return { keep: { no: st.no, dir: st.dir, stop: st.name, onStop: e.CarOnStop === "1" } };
+}
+
 /** 原始資料 → 政大校車的位置。純函式（不抓資料），回放錄下來的資料驗證時用同一段 */
 export function parseLive(gps: BusData[], events: BusEvent[], now: number): LiveBus[] {
-  const age = (t: string) => ageAt(now, t);
   const eventOf = new Map(events.map((e) => [e.BusID, e]));
   const out: LiveBus[] = [];
   for (const g of gps) {
-    if (g.BusStatus === "99") continue; // 非營運
-    if (!(age(g.DataTime) < GPS_MAX_AGE)) continue;
-    const e = eventOf.get(g.BusID);
-    if (!e) continue;
-    if (e.CarOnStop !== "1" && !(age(e.DataTime) < MOVING_MAX_AGE)) continue;
-    const st = STOP.get(Number(e.StopID));
-    if (!st) continue; // 不在政大校車站點（例如跑其他路線）
-    // 已收班：實測司機常在返程半路（例如 3 路百年樓）就切成收班，車上仍有乘客、仍沿路線開回行政大樓，
-    // 所以返程照常畫完；去程（往山上）的收班車不畫
-    if (g.DutyStatus === "2" && st.dir === "up") continue;
-    out.push({ no: st.no, dir: st.dir, stop: st.name, onStop: e.CarOnStop === "1" });
+    const v = judge(g, eventOf.get(g.BusID), now);
+    if (v.keep) out.push(v.keep);
   }
   return out;
 }

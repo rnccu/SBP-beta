@@ -29,7 +29,7 @@ export const NEAR_METERS = 150;
 /** 在這些站的人通常要下山，預設打開返程；行政大樓與其他所有情況都打開去程 */
 const DOWN_STOPS = new Set(["藝文中心", "自強十舍", "山居學習中心", "研創中心", "六期運動場"]);
 
-function meters([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) {
+export function meters([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) {
   const rad = Math.PI / 180;
   const x = (lon2 - lon1) * rad * Math.cos(((lat1 + lat2) / 2) * rad);
   const y = (lat2 - lat1) * rad;

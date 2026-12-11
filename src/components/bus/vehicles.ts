@@ -12,6 +12,7 @@
 //     超過就當作資料過期不畫。
 //   行政大樓（去程起點＝返程終點）不共用：回到行政大樓的車可能是收班或休息，不能當作下一班已就位。
 import type { Route } from "@/data";
+import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
 import type { BusSpot, Dir } from "./realtime";
 
@@ -60,6 +61,20 @@ export function routeVehicles(r: Route, buses: LiveBus[] | null): RouteVehicles 
 }
 
 export type Vehicles = Record<string, RouteVehicles>;
+
+/** 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加 */
+export function parkedBuses(computed: { r: Route; c: Computed }[], fetched: LiveBus[] | null): LiveBus[] {
+  return computed
+    .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= 3)
+    .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
+    .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true }));
+}
+
+/** 即時資料＋預設停在行政大樓的車；兩者都沒有時是 null（畫面只看班表） */
+export function withParked(computed: { r: Route; c: Computed }[], fetched: LiveBus[] | null): LiveBus[] | null {
+  const parked = parkedBuses(computed, fetched);
+  return fetched || parked.length ? [...(fetched ?? []), ...parked] : null;
+}
 
 /** 今天不行駛、沒有資料時用 */
 export const NO_VEHICLES: RouteVehicles = { spots: { up: [], down: [] }, count: 0, dir: "up" };

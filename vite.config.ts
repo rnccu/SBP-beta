@@ -9,5 +9,5 @@ export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  build: { outDir: process.env.OUT ?? "dist", rollupOptions: process.env.ENTRY ? { input: process.env.ENTRY } : undefined },
+  build: { outDir: process.env.OUT ?? "dist", emptyOutDir: !process.env.ENTRY, rollupOptions: process.env.ENTRY ? { input: process.env.ENTRY } : undefined },
 });
