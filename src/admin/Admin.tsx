@@ -1,20 +1,14 @@
 // 開發用檢視頁。內容全部是公開資料（臺北市公車開放資料、程式內建的班表與站牌），不放任何金鑰；
 // 網站是公開的靜態站，前端做不出真正的存取控制，所以不做假的登入，只用獨立入口＋noindex＋不從任何頁面連過來。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BUS_DATA, type Route } from "@/data";
-import { fmt, toMins } from "@/logic";
+import { BUS_DATA, HOLIDAYS_UNTIL, INFO, type Dir, type Route } from "@/data";
+import { GRACE_MINS, LIVE_LEAD, LIVE_TAIL, QUEUE_SWITCH, fmt, isPast, liveWindow, serviceHours, taipeiClock, toMins } from "@/logic";
 import { BASE, GPS_MAX_AGE, KEEP_ON_ERROR, MOVING_MAX_AGE, POLL_MS, STOP, fetchRaw, mergeGps, type BusData, type LoadStat } from "@/live";
 import { hasBus } from "@/components/bus/vehicles";
-import { MARK_TEXT, stopsOf, type Dir } from "@/components/bus/realtime";
-import { MARK_METERS, NEAR_METERS, STOP_COORDS, dirForStop, getGeoPref, locateOnce, meters, nearestStop } from "@/geo";
+import { MARK_TEXT, stopsOf } from "@/components/bus/realtime";
+import { DOWN_STOPS, MARK_METERS, NEAR_METERS, STOP_COORDS, dirForStop, getGeoPref, locateOnce, meters, nearestStop } from "@/geo";
 import { DIRS, mockSnapshot, placeOf, routeStatus, screenOf, snapshot, today, traceAll, type Snapshot, type Trace } from "./pipeline";
-import liveSrc from "@/live.ts?raw";
-import geoSrc from "@/geo.ts?raw";
-import motionSrc from "@/components/bus/motion.ts?raw";
-import markerSrc from "@/components/bus/BusMarker.tsx?raw";
-import vehiclesSrc from "@/components/bus/vehicles.ts?raw";
-import logicSrc from "@/logic.ts?raw";
-import modelSrc from "@/components/bus/model.ts?raw";
+import { locateConstants } from "./constants";
 
 const params = new URLSearchParams(location.search);
 const TEST = /^(\d{1,2}):(\d\d)$/.exec(params.get("test") ?? "");
@@ -135,8 +129,9 @@ function usePoller(computedRef: React.MutableRefObject<ReturnType<typeof today>>
 export function Admin() {
   const clock = useClock();
   const d = new Date(clock);
-  const isWeekend = TEST_MINS != null ? TEST_WEEKEND : d.getDay() === 0 || d.getDay() === 6;
-  const mins = TEST_MINS ?? d.getHours() * 60 + d.getMinutes();
+  const taipei = taipeiClock(clock);
+  const isWeekend = TEST_MINS != null ? TEST_WEEKEND : taipei.isWeekend;
+  const mins = TEST_MINS ?? taipei.mins;
   const computed = useMemo(() => today(isWeekend, mins), [isWeekend, mins]);
   const computedRef = useRef(computed);
   computedRef.current = computed;
@@ -408,21 +403,21 @@ function StopTable() {
 function Schedule({ computed, mins, isWeekend }: { computed: ReturnType<typeof today>; mins: number; isWeekend: boolean }) {
   return (
     <Section title="7. 班表與營運判斷（logic.ts compute → model.ts routeStatus）" hint="?test=HH:MM（加 &day=weekend 當假日）可模擬時間" open={false}>
-      <p className="mono">現在 {fmt(mins)}（{mins} 分）・{isWeekend ? "假日（星期六、日）" : "平日"}・今天行駛：{computed.map(({ r }) => `${r.no} 路`).join("、")}</p>
+      <p className="mono">現在 {fmt(mins)}（{mins} 分）・{isWeekend ? "假日（星期六、日與國定假日）" : "平日"}（臺北時間；國定假日表到 {HOLIDAYS_UNTIL}）・今天行駛：{computed.map(({ r }) => `${r.no} 路`).join("、")}</p>
       <table>
-        <thead><tr><th>路線</th><th>類型</th><th>首班／末班</th><th>下一班（發車後 3 分鐘內仍算）</th><th>diff</th><th>isClosed</th><th>state</th><th>排隊</th><th>routeStatus</th></tr></thead>
+        <thead><tr><th>路線</th><th>類型</th><th>首班／末班</th><th>下一班（發車後 {GRACE_MINS} 分鐘內仍算）</th><th>diff</th><th>isClosed</th><th>抓即時</th><th>排隊</th><th>routeStatus</th></tr></thead>
         <tbody>
           {computed.map(({ r, c }) => {
             const st = routeStatus(r, c, mins);
             return (
               <tr key={r.id}>
                 <td>{r.no} 路</td>
-                <td>{r.isDemand ? "機動發車（07:30–17:55）" : `班表 ${r.times?.length} 班`}</td>
-                <td>{r.times ? `${r.times[0]}／${r.times[r.times.length - 1]}` : "07:30／17:55"}</td>
+                <td>{r.isDemand ? `機動發車（${INFO[0].hours.join("–")}）` : `班表 ${r.times?.length} 班`}</td>
+                <td>{serviceHours(r).map(fmt).join("／")}</td>
                 <td>{c.bus ?? "—"}{c.later.length > 0 && <span className="mute">（再來 {c.later.join("、")}）</span>}</td>
                 <td>{r.isDemand ? "—" : `${c.diff} 分`}</td>
                 <td className={c.isClosed ? "bad" : "ok"}>{String(c.isClosed)}</td>
-                <td>{c.state}</td>
+                <td className={liveWindow(r, mins) ? "ok" : "mute"}>{serviceHours(r).map((t, i) => fmt(t + (i ? LIVE_TAIL : -LIVE_LEAD))).join("–")}</td>
                 <td>{c.queue}</td>
                 <td>{st.long}（short {st.short}，running {String(st.running)}）</td>
               </tr>
@@ -431,11 +426,11 @@ function Schedule({ computed, mins, isWeekend }: { computed: ReturnType<typeof t
         </tbody>
       </table>
       <h3>排隊側規則（logic.ts）</h3>
-      <p className="mono">1 路與假日：左側隊伍。平日 2、3 路：17:50（1070 分）以前右側；之後 3 路左側、2 路右側。</p>
+      <p className="mono">1 路與假日：左側隊伍。平日 2、3 路：{fmt(QUEUE_SWITCH)}以前右側；之後 3 路左側、2 路右側。</p>
       <h3>班表</h3>
       {computed.filter(({ r }) => r.times).map(({ r, c }) => (
         <p key={r.id} className="mono">
-          {r.no} 路：{r.times!.map((t) => <span key={t} className={t === c.bus ? "ok" : toMins(t) + 3 < mins ? "mute" : ""}>{t === c.bus ? `[${t}]` : t} </span>)}
+          {r.no} 路：{r.times!.map((t) => <span key={t} className={t === c.bus ? "ok" : isPast(toMins(t), mins) ? "mute" : ""}>{t === c.bus ? `[${t}]` : t} </span>)}
         </p>
       ))}
     </Section>
@@ -466,7 +461,7 @@ function Geo() {
         <span>座標</span><span>{pos ? pos.map((x) => x.toFixed(6)).join(", ") : "—"}</span>
         <span>路線圖標「離你最近的站」（≤ {MARK_METERS} 公尺）</span><span>{pos ? near300 ?? "超過門檻，不標" : "—"}</span>
         <span>自動選方向（≤ {NEAR_METERS} 公尺）</span><span>{pos ? (near150 ? `${near150} → ${DIR_ZH[dirForStop(near150)]}` : "超過門檻 → 預設去程") : "—"}</span>
-        <span>自動方向規則</span><span>藝文中心、自強十舍、山居學習中心、研創中心、六期運動場 → 返程；其他 → 去程；只在打開首頁的第一次定位決定</span>
+        <span>自動方向規則</span><span>{DOWN_STOPS.join("、")} → 返程；其他 → 去程；只在打開首頁的第一次定位決定</span>
       </div>
       {list.length > 0 && (
         <table>
@@ -479,45 +474,8 @@ function Geo() {
 }
 
 // ── 9. 常數與時效 ──
-const SRC: Record<string, string> = {
-  "src/live.ts": liveSrc,
-  "src/geo.ts": geoSrc,
-  "src/components/bus/motion.ts": motionSrc,
-  "src/components/bus/BusMarker.tsx": markerSrc,
-  "src/components/bus/vehicles.ts": vehiclesSrc,
-  "src/logic.ts": logicSrc,
-  "src/components/bus/model.ts": modelSrc,
-};
-const CONSTS: [file: string, find: string, label: string][] = [
-  ["src/live.ts", "POLL_MS =", "輪詢週期"],
-  ["src/live.ts", "GPS_MAX_AGE =", "GPS 多久沒更新就當離線"],
-  ["src/live.ts", "MOVING_MAX_AGE =", "離站後多久沒抵達下一站就不畫（也是折返推定的上限）"],
-  ["src/live.ts", "KEEP_ON_ERROR =", "抓取失敗時沿用舊資料多久"],
-  ["src/live.ts", 'DutyStatus === "2"', "收班車：去程不畫、返程畫完"],
-  ["src/live.ts", "export function mergeGps", "GPS 漏列沿用上一輪（受 GPS_MAX_AGE 限制）"],
-  ["src/components/bus/vehicles.ts", "c.diff <= 3", "發車前 3 分鐘預設車停在行政大樓"],
-  ["src/components/bus/vehicles.ts", "p === end && !b.onStop", "離開返程終點的車不畫"],
-  ["src/logic.ts", "toMins(t) + 3 >= now", "發車後 3 分鐘內仍算這一班"],
-  ["src/logic.ts", "now < 450 || now > 1075", "1 路營運 07:30–17:55"],
-  ["src/logic.ts", "now < 1070", "排隊側切換 17:50"],
-  ["src/geo.ts", "MARK_METERS =", "標「離你最近的站」距離上限"],
-  ["src/geo.ts", "NEAR_METERS =", "自動選方向距離上限"],
-  ["src/components/bus/BusMarker.tsx", "MAX_STEP =", "兩筆資料之間最多前進幾格（停/離各算一格）才算同一台車"],
-  ["src/components/bus/motion.ts", "DEPART =", "離站動畫"],
-  ["src/components/bus/motion.ts", "ARRIVE =", "進站動畫"],
-  ["src/components/bus/motion.ts", "MAX_TRAVEL =", "一次移動動畫上限"],
-  ["src/components/bus/motion.ts", "MOVE =", "其他位置動畫"],
-  ["src/components/bus/motion.ts", "PULSE =", "停靠光暈週期"],
-  ["src/components/bus/motion.ts", "FLOW =", "行駛中綠線光澤週期"],
-  ["src/components/bus/motion.ts", "FADE =", "車出現／消失淡入淡出"],
-  ["src/components/bus/motion.ts", "REDUCED_FADE =", "減少動態效果時的淡入淡出"],
-];
 function Constants() {
-  const rows = CONSTS.map(([file, find, label]) => {
-    const lines = SRC[file].split("\n");
-    const i = lines.findIndex((l) => l.includes(find));
-    return { file, line: i + 1, label, code: i >= 0 ? lines[i].trim() : "（找不到，程式可能改過）" };
-  });
+  const rows = locateConstants();
   return (
     <Section title="9. 常數與時效" hint="行號是建置時從原始碼讀出來的，程式改了會跟著變" open={false}>
       <div className="row"><Copy data={rows} /></div>

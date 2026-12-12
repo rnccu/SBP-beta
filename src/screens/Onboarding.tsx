@@ -1,5 +1,5 @@
 // 第一次打開時的介紹：三張卡，最後一張說明為什麼用定位，按「允許定位」才會跳出瀏覽器的權限詢問。
-// 看過後記在這台裝置（localStorage）；首頁右上的 ⓘ、班表與規定頁的「定位與隱私」都能再打開。
+// 看過後記在這台裝置（localStorage）；班表與規定頁的「定位與隱私」可以再打開。
 import { LocateFixed } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import logo from "@/assets/logo-buswhere.svg";
@@ -9,6 +9,7 @@ import { StationRouteMatrix } from "@/components/bus/StationRouteMatrix";
 import { buildVehicles } from "@/components/bus/vehicles";
 import { FADE, TRAVEL } from "@/components/bus/motion";
 import { BUS_DATA } from "@/data";
+import { DOWN_STOPS } from "@/geo";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
 import { cn } from "@/lib/utils";
@@ -60,11 +61,11 @@ export function Onboarding({ onDone }: Props) {
       body: (
         <>
           <p>
-            <Phr text="人在藝文中心、自強十舍、山居學習中心、研創中心、六期運動場，多半是要下山，會直接打開返程。" />
+            <Phr text={`人在${DOWN_STOPS.join("、")}，多半是要下山，會直接打開返程。`} />
           </p>
           <ul role="list" className="mt-4 grid gap-2 text-start text-sm">
             <Point>只在這支手機上找最近的站牌，位置不上傳、不儲存。</Point>
-            <Point>只在打開時查一次，不在背景追蹤。</Point>
+            <Point>打開或回到首頁時查一次，不在背景追蹤。</Point>
             <Point>不允許也能用：預設去程，隨時可手動切換。</Point>
           </ul>
         </>
@@ -141,7 +142,7 @@ const ROUTE = BUS_DATA.weekday.find((r) => r.id === "2")!;
 const DEMO_STOPS = ROUTE.stops.slice(0, 4);
 const DEMO_ROUTE = { ...ROUTE, stops: DEMO_STOPS };
 // 圓牌下的數字固定顯示 4'
-const DEMO_C: Computed = { queue: "", isClosed: false, diff: 4, bus: "10:20", later: [], state: "soon" };
+const DEMO_C: Computed = { queue: "", isClosed: false, notYet: false, diff: 4, bus: "10:20", later: [] };
 
 type Step = { bus: LiveBus; hold: number };
 const at = (i: number, onStop: boolean): LiveBus => ({ no: "2", dir: "up", stop: DEMO_STOPS[i], onStop });
@@ -192,7 +193,7 @@ function Demo() {
   return (
     <div className="flex items-center gap-4">
       <div className="w-[164px] transition-opacity" style={{ opacity: fading ? 0 : 1, transitionDuration: `${FADE}ms` }}>
-        <StationRouteMatrix key={round} routes={[{ r: DEMO_ROUTE, c: DEMO_C }]} stations={DEMO_STOPS} dir="up" vehicles={buildVehicles([DEMO_ROUTE], [step.bus])} now={600} />
+        <StationRouteMatrix key={round} routes={[{ r: DEMO_ROUTE, c: DEMO_C }]} stations={DEMO_STOPS} dir="up" vehicles={buildVehicles([DEMO_ROUTE], [step.bus])} known now={600} />
       </div>
       <ul role="list" className="grid gap-4 text-sm text-text-primary">
         <li className={row(shown === "stop")}>

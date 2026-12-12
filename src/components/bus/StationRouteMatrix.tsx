@@ -5,14 +5,14 @@
 // 版面：CSS grid 只用來定位（每列等高 ROW）；每條路線的軸線與標示畫在一個絕對定位的覆蓋層，
 // 用 gridColumn／gridRow 對齊到那條軸。旁白讀的是站點清單，每站列出各路線狀態（sr-only），覆蓋層對旁白隱藏。
 import type { CSSProperties } from "react";
-import type { Route } from "@/data";
+import type { Dir, Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { Vehicles } from "./vehicles";
 import { cn } from "@/lib/utils";
-import { groupSpots, MARK_TEXT, marksOf, stopsOf, type Dir, type Mark } from "./realtime";
+import { groupSpots, MARK_TEXT, marksOf, stopsOf, type Mark, type Spot } from "./realtime";
 import { routeHref, routeStatus } from "./model";
 import { RouteBadge } from "./RouteBadge";
-import { RailCar, progressOf, useTracked, type Spot } from "./BusMarker";
+import { RailCar, progressOf, useTracked } from "./BusMarker";
 import { MOVE } from "./motion";
 
 const ROW = 52; // 每列高度
@@ -27,12 +27,14 @@ type Props = {
   dir: Dir;
   /** 已整理好的車輛位置（vehicles.ts），和路線頁、路線摘要讀同一份 */
   vehicles: Vehicles;
+  /** 有沒有即時資料；沒有時旁白不能說「目前沒有車」 */
+  known: boolean;
   now: number;
   /** 離使用者最近的站（有同意定位、且在 300 公尺內才有） */
   here?: string | null;
 };
 
-export function StationRouteMatrix({ routes, stations, dir, vehicles, now, here }: Props) {
+export function StationRouteMatrix({ routes, stations, dir, vehicles, known, now, here }: Props) {
   const rowOf = (s: string) => stations.indexOf(s);
   const cols = routes.map(({ r, c }) => {
     const list = stopsOf(r, dir);
@@ -97,7 +99,7 @@ export function StationRouteMatrix({ routes, stations, dir, vehicles, now, here 
                 ? "不停"
                 : [atStop.get(i) ? `${MARK_TEXT.stop}${atStop.get(i)! > 1 ? ` ${atStop.get(i)} 台` : ""}` : m === "arriving" ? MARK_TEXT.arriving : "", moving.get(i) ? "有車駛往下一站" : ""]
                     .filter(Boolean)
-                    .join("，") || "停靠站，目前沒有車";
+                    .join("，") || (known ? "停靠站，目前沒有車" : "停靠站，沒有即時位置");
               return (
                 <span key={r.id} className="sr-only">
                   ，{r.no} 路{sr}

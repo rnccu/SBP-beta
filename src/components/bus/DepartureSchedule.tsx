@@ -4,7 +4,7 @@
 //   1 路（機動發車）：沒有固定時刻，放大「目前約幾分一班」，下面列出接下來的尖峰／離峰時段。
 // 綠色只用在「下一班／目前時段」，尖峰離峰用文字與粗細區分。
 import { cn } from "@/lib/utils";
-import { fmt, pad, toMins } from "@/logic";
+import { demandPeriods, fmt, headway, isPast, nextIndex, pad, periodIndex, toMins, type Period } from "@/logic";
 
 type Props = {
   /** 有班表的路線 */
@@ -41,7 +41,7 @@ const inMin = (d: number) => (d <= 0 ? "即將發車" : `${d} 分後`);
 function Times({ times, now, live }: Props & { times: string[] }) {
   const mins = times.map(toMins);
   // 發車後 3 分鐘內仍算「這一班」（還來得及看到車），和路線列表的判斷一致
-  const next = live ? mins.findIndex((m) => m + 3 >= now) : -1;
+  const next = live ? nextIndex(times, now) : -1;
   const after = next >= 0 ? times.slice(next + 1, next + 4) : [];
   const done = live && next < 0;
 
@@ -57,7 +57,7 @@ function Times({ times, now, live }: Props & { times: string[] }) {
   const early = split > 0 ? rows.slice(0, split) : [];
   const rest = split > 0 ? rows.slice(split) : rows;
 
-  const state = (i: number) => (i === next ? "next" : live && mins[i] + 3 < now ? "past" : "later");
+  const state = (i: number) => (i === next ? "next" : live && isPast(mins[i], now) ? "past" : "later");
   const grid = (list: [number, number[]][]) => (
     <ul role="list" className="grid gap-2">
       {list.map(([h, idx]) => (
@@ -133,26 +133,18 @@ function Chip({ t, state }: { t: string; state: "past" | "next" | "later" }) {
 // ── 1 路：機動發車 ──
 
 function Periods({ hours, peaks, freq, now, live }: Props) {
-  const [s, e] = hours!.map(toMins);
-  const every = (peak: boolean) => freq?.find(([k]) => k === (peak ? "尖峰時段" : "離峰時段"))?.[1].replace("鐘一班", "") ?? "";
-  const segs: { a: number; b: number; peak: boolean }[] = [];
-  let cur = s;
-  for (const [a, b] of (peaks ?? []).map((x) => x.split("–").map(toMins))) {
-    if (a > cur) segs.push({ a: cur, b: a, peak: false });
-    segs.push({ a, b, peak: true });
-    cur = b;
-  }
-  if (cur < e) segs.push({ a: cur, b: e, peak: false });
-
-  const idx = live ? segs.findIndex((g) => now >= g.a && now < g.b) : -1;
-  const done = live && now >= e;
+  const info = { hours: hours!, peaks, freq };
+  const segs = demandPeriods(info);
+  const every = (peak: boolean) => headway(info, peak).text.replace("鐘一班", "");
+  const idx = live ? periodIndex(segs, now) : -1;
+  const done = live && now > segs[segs.length - 1].b;
   // 今天：從目前時段（或下一個時段）開始列；其他日子列全部
   const from = live ? Math.max(0, idx >= 0 ? idx : segs.findIndex((g) => g.a > now)) : 0;
   const shown = done ? [] : segs.slice(from);
   const head = shown.slice(0, 5);
   const more = shown.slice(5);
 
-  const row = (g: (typeof segs)[number], first: boolean) => {
+  const row = (g: Period, first: boolean) => {
     const isNow = idx >= 0 && segs[idx] === g;
     return (
       <li key={g.a} className={cn("grid grid-cols-[104px_1fr_auto] items-center gap-2 px-1 py-2", !first && "border-t border-white")}>
@@ -171,7 +163,7 @@ function Periods({ hours, peaks, freq, now, live }: Props) {
       {idx >= 0 ? (
         <Hero label="目前" big={`${every(segs[idx].peak)}一班`} sub={`${segs[idx].peak ? "尖峰" : "離峰"}，到 ${fmt(segs[idx].b)}`} />
       ) : (
-        <Hero label={done ? "今日班次" : "首班"} big={done ? "末班已過" : fmt(s)} />
+        <Hero label={done ? "今日班次" : "首班"} big={done ? "末班已過" : fmt(segs[0].a)} />
       )}
       {head.length > 0 && (
         <ol role="list" aria-label="發車時段" className="grid">

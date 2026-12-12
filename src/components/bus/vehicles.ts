@@ -11,15 +11,15 @@
 //     這段期間推定它已進入返程、正開往返程第二站；推定的時效跟一般行駛中事件相同（live.ts 的 MOVING_MAX_AGE，10 分鐘），
 //     超過就當作資料過期不畫。
 //   行政大樓（去程起點＝返程終點）不共用：回到行政大樓的車可能是收班或休息，不能當作下一班已就位。
-import type { Route } from "@/data";
+import type { Dir, Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
-import type { BusSpot, Dir } from "./realtime";
+import type { BusSpot } from "./realtime";
 
 export type RouteVehicles = {
   /** 各方向上的車位置（at 是該方向停靠站列表的索引） */
   spots: Record<Dir, BusSpot[]>;
-  /** 這條路線現在幾台車（同一台車在折返站時兩個方向都畫，但只算一台） */
+  /** 實際回報位置的車有幾台（折返站兩個方向都畫，但只算一台；依班表推定的車會畫，但不算進來） */
   count: number;
   /** 預設看哪個方向：返程有車而去程沒有時看返程，否則看去程 */
   dir: Dir;
@@ -50,7 +50,7 @@ export function routeVehicles(r: Route, buses: LiveBus[] | null): RouteVehicles 
   for (const b of buses ?? []) {
     const pos = loopPos(r, b);
     if (!pos) continue;
-    count++;
+    if (!b.presumed) count++;
     const { p, onStop } = pos;
     // 去程：停在折返站以前（含折返站）；離開折返站的已經不屬於去程
     if (p < T || (p === T && onStop)) up.push({ at: p, onStop });
@@ -62,12 +62,15 @@ export function routeVehicles(r: Route, buses: LiveBus[] | null): RouteVehicles 
 
 export type Vehicles = Record<string, RouteVehicles>;
 
+/** 發車前幾分鐘內，預設車已經在起站等 */
+export const PARK_MINS = 3;
+
 /** 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加 */
 export function parkedBuses(computed: { r: Route; c: Computed }[], fetched: LiveBus[] | null): LiveBus[] {
   return computed
-    .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= 3)
+    .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= PARK_MINS)
     .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
-    .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true }));
+    .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true, presumed: true }));
 }
 
 /** 即時資料＋預設停在行政大樓的車；兩者都沒有時是 null（畫面只看班表） */

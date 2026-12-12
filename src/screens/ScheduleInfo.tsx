@@ -9,8 +9,8 @@ import { BusRouteInfo } from "@/components/bus/BusRouteInfo";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
 import { Phr } from "@/components/bus/Phr";
 import { RideRules, Sources } from "@/components/bus/RideRules";
-import { HOLI, INFO, INFO_WK, MODE_NOTE } from "@/data";
-import { getGeoPref, locateOnce, setGeoPref, type GeoPref } from "@/geo";
+import { HOLI, INFO, INFO_WK, MODE_NOTE, WEEKDAYS } from "@/data";
+import { DOWN_STOPS, MARK_METERS, getGeoPref, locateOnce, setGeoPref, type GeoPref } from "@/geo";
 
 export type Mode = "weekday" | "weekend";
 
@@ -49,7 +49,7 @@ export function ScheduleInfo({ mode, today, onMode, now, focus, onGuide, onBack,
         {/* 行駛日說明也放在卡片裡：這一頁除了頁面標題，不放卡片外的文字 */}
         <p className="numo-card px-5 py-4 text-sm leading-[1.5] text-text-secondary">
           <span className="block font-bold text-text-primary">{mode === "weekend" ? "假日" : "平日"}行駛日</span>
-          {mode === "weekend" ? HOLI : "星期一至五上課日"}
+          {mode === "weekend" ? HOLI : WEEKDAYS}
           {MODE_NOTE[mode] && (
             <>
               。<Phr text={MODE_NOTE[mode]} />
@@ -88,7 +88,7 @@ function GeoCard({ onGuide }: { onGuide: () => void }) {
     <section aria-labelledby="geo-title" className="numo-card grid gap-3 px-5 py-5 text-sm leading-[1.6] text-text-secondary">
       <h2 id="geo-title" className="text-title3 text-text-primary">定位與隱私</h2>
       <p>
-        <Phr text="打開首頁和回到首頁時查一次你的位置：離你 300 公尺內最近的站，會在路線圖上標出來；在藝文中心、自強十舍、山居學習中心、研創中心、六期運動場附近就打開返程，其他地方打開去程。位置只在這支手機上比對，不會上傳或儲存。" />
+        <Phr text={`打開或回到首頁時查一次你的位置：離你 ${MARK_METERS} 公尺內最近的站，會在路線圖上標出來；打開時如果在${DOWN_STOPS.join("、")}附近就顯示返程，其他地方顯示去程。位置只在這支手機上比對，不會上傳或儲存。`} />
       </p>
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 font-medium text-text-primary">

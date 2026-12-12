@@ -1,5 +1,5 @@
 // Figma directionSegmentedControl（1:1702）：內凹軌道上浮起一顆選中的按鈕
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type Option<T extends string> = { value: T; label: string };
@@ -21,8 +21,17 @@ export function DirectionSegmentedControl<T extends string>({
   /** 各方向有沒有車：沒選中的方向有車時，在標籤旁亮綠 1 小點 */
   busy?: Partial<Record<T, boolean>>;
 }) {
+  // 單選群組的鍵盤操作：Tab 只停在選中的那一個，方向鍵換選項（選取跟著焦點走）
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = (options.findIndex((o) => o.value === value) + step + options.length) % options.length;
+    onChange(options[i].value);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[i]?.focus();
+  };
   return (
-    <div role="radiogroup" aria-label={label} className="flex h-9 items-center rounded-full bg-surface px-2 py-1 shadow-segment-track">
+    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="flex h-9 items-center rounded-full bg-surface px-2 py-1 shadow-segment-track">
       {options.map((o) => {
         const on = o.value === value;
         const dot = !on && !!busy?.[o.value];
@@ -32,9 +41,10 @@ export function DirectionSegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={on ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center px-2.5 text-sm text-text-secondary outline-none",
+              "relative flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center px-2.5 text-sm text-text-secondary rounded-full outline-none focus-visible:ring-2 focus-visible:ring-text-primary",
               on ? "font-bold" : "font-medium",
             )}
           >

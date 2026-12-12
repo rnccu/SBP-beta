@@ -4,7 +4,7 @@
 //   big／small：路線頁第一站旁的大字
 // 以前這三處各寫了一套判斷（headLabel、statusTag、departureOf），用字與邊界條件都不一致，現在統一從這裡取。
 import { BUS_DATA, INFO, INFO_WK, type Info, type Route } from "@/data";
-import { toMins, type Computed } from "@/logic";
+import { demandNow, waitMins, type Computed } from "@/logic";
 import type { TagTone } from "./BusInfoTags";
 
 export type RouteStatus = {
@@ -21,22 +21,11 @@ export type RouteStatus = {
 
 const off = (text: string): RouteStatus => ({ short: "–", long: text, big: text, sr: text, tone: "default", running: false });
 
-/** 1 路依目前是否尖峰給班距，例如 [5, "約 5 分鐘一班"] */
-function demandFreq(now: number): [number, string] {
-  const info = INFO.find((i) => i.id === "1");
-  const peak = info?.peaks?.some((p) => {
-    const [a, b] = p.split("–").map(toMins);
-    return now >= a && now <= b;
-  });
-  const text = info?.freq?.find(([k]) => k === (peak ? "尖峰時段" : "離峰時段"))?.[1] ?? "機動發車";
-  return [Number(/\d+/.exec(text)?.[0] ?? 5), text];
-}
-
 export function routeStatus(r: Route, c: Computed | null, now: number): RouteStatus {
   if (!c) return off("今日不行駛");
   if (r.isDemand) {
-    if (c.isClosed) return off(now < 450 ? "尚未營運" : "末班已過");
-    const [n, text] = demandFreq(now);
+    if (c.isClosed) return off(c.notYet ? "尚未營運" : "末班已過");
+    const { mins: n, text } = demandNow(now);
     return { short: `~${n}'`, long: text, big: `約 ${n} 分`, small: "一班", sr: `機動發車，${text}`, tone: "frequency", running: true };
   }
   if (c.isClosed || !c.bus) return off("末班已過");
@@ -48,6 +37,17 @@ export function routeStatus(r: Route, c: Computed | null, now: number): RouteSta
 
 /** 路線編號（1、2、3），不分平日假日 */
 export const ROUTE_NOS = [...new Set(INFO.map((i) => i.no))];
+
+/** 現在去搭等最短的路線；都沒車可等時給第一條 */
+export function soonestRoute(computed: { r: Route; c: Computed }[], now: number): string {
+  let best = ROUTE_NOS[0];
+  let min = Infinity;
+  for (const { r, c } of computed) {
+    const w = waitMins(r, c, now);
+    if (w < min) [best, min] = [r.no, w];
+  }
+  return best;
+}
 
 /** 某路線在某種日子的行駛資料與班表資訊；那天不行駛就是 undefined */
 export function routeOn(no: string, weekend: boolean): { r: Route; info: Info } | undefined {

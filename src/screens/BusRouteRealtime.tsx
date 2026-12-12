@@ -4,15 +4,17 @@
 // 今天不行駛的路線（假日 1 路）也有這一頁：說明今天不行駛，下面照樣給它行駛日的班表。
 import { Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { LiveNotice } from "@/components/bus/LiveNotice";
+import type { Live as LiveState } from "@/live";
 import { BusNavigationHeader, GlassIconButton } from "@/components/bus/BusNavigationHeader";
 import { BusRouteInfo } from "@/components/bus/BusRouteInfo";
 import { SectionTitle } from "@/components/bus/BusRouteList";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
 import { StationListWithProgress } from "@/components/bus/StationListWithProgress";
 import { routeOn, routeStatus } from "@/components/bus/model";
-import { dirLabel, routeTitle, stopsOf, type Dir } from "@/components/bus/realtime";
+import { dirLabel, routeTitle, stopsOf } from "@/components/bus/realtime";
 import type { RouteVehicles } from "@/components/bus/vehicles";
-import type { Route } from "@/data";
+import type { Dir, Route } from "@/data";
 import type { Computed } from "@/logic";
 
 type Props = {
@@ -23,13 +25,15 @@ type Props = {
   isWeekend: boolean;
   /** 這條路線的車輛位置（vehicles.ts），和首頁讀同一份 */
   vehicles: RouteVehicles;
-  onBack: () => void;
+  liveStatus: LiveState["status"];
+  /** 路線頁才有返回鈕；寬螢幕右欄沒有頁首，不用給 */
+  onBack?: () => void;
   testSlot?: ReactNode;
   /** 寬螢幕首頁右欄：不要頁首，即時和班表在夠寬時左右並排 */
   embedded?: boolean;
 };
 
-export function BusRouteRealtime({ no, today, now, isWeekend, vehicles, onBack, testSlot, embedded }: Props) {
+export function BusRouteRealtime({ no, today, now, isWeekend, vehicles, liveStatus, onBack, testSlot, embedded }: Props) {
   const title = routeTitle({ no });
   // 班表卡：今天有行駛就給今天的，否則給另一種日子的
   const sched = routeOn(no, isWeekend) ?? routeOn(no, !isWeekend);
@@ -48,7 +52,7 @@ export function BusRouteRealtime({ no, today, now, isWeekend, vehicles, onBack, 
       <section aria-labelledby="selected-title" className="flex flex-col gap-3">
         <SectionTitle id="selected-title">{title}</SectionTitle>
         <div className="grid items-start gap-5 min-[1200px]:grid-cols-2">
-          <div className="flex flex-col gap-4">{today ? <Live today={today} now={now} v={vehicles} /> : notice}</div>
+          <div className="flex flex-col gap-4">{today ? <Live today={today} now={now} v={vehicles} status={liveStatus} /> : notice}</div>
           {sched && <div className="flex flex-col gap-3">{info}</div>}
         </div>
       </section>
@@ -71,7 +75,10 @@ export function BusRouteRealtime({ no, today, now, isWeekend, vehicles, onBack, 
       {testSlot}
       <main className="flex flex-col gap-5 px-2.5 pb-4 pt-3">
         {today ? (
-          <Live today={today} now={now} v={vehicles} />
+          <>
+            <LiveNotice status={liveStatus} />
+            <Live today={today} now={now} v={vehicles} status={liveStatus} />
+          </>
         ) : (
           notice
         )}
@@ -86,8 +93,12 @@ export function BusRouteRealtime({ no, today, now, isWeekend, vehicles, onBack, 
   );
 }
 
-function Live({ today: { r, c }, now, v }: { today: { r: Route; c: Computed }; now: number; v: RouteVehicles }) {
-  const [dir, setDir] = useState<Dir>(() => v.dir);
+function Live({ today: { r, c }, now, v, status }: { today: { r: Route; c: Computed }; now: number; v: RouteVehicles; status: LiveState["status"] }) {
+  // 預設方向要等第一筆即時資料到了才決定（直接打開路線頁時，一開始還沒有資料）。
+  // 決定之後就固定，不會因為車開走而在使用者眼前換方向；使用者自己選過就照他的
+  const [picked, setDir] = useState<Dir | null>(null);
+  if (picked === null && status === "ok") setDir(v.dir);
+  const dir = picked ?? v.dir;
   const stops = stopsOf(r, dir);
   const spots = v.spots[dir];
   const st = routeStatus(r, c, now);
@@ -113,6 +124,7 @@ function Live({ today: { r, c }, now, v }: { today: { r: Route; c: Computed }; n
         {dirLabel(r, dir)}的停靠站與即時位置
       </h2>
       <StationListWithProgress
+        key={dir}
         stops={stops}
         spots={spots}
         departure={dir === "up" ? { big: st.big, small: st.small, sr: st.running ? "下一班 " : undefined } : undefined}
