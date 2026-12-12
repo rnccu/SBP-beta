@@ -10,10 +10,11 @@ import { BusNavigationHeader, GlassIconButton } from "@/components/bus/BusNaviga
 import { BusRouteInfo } from "@/components/bus/BusRouteInfo";
 import { SectionTitle } from "@/components/bus/BusRouteList";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
-import { StationListWithProgress } from "@/components/bus/StationListWithProgress";
+import { DirectionPager } from "@/components/bus/DirectionPager";
+import { StationListWithProgress, listHeight } from "@/components/bus/StationListWithProgress";
 import { routeOn, routeStatus } from "@/components/bus/model";
 import { dirLabel, routeTitle, stopsOf } from "@/components/bus/realtime";
-import type { RouteVehicles } from "@/components/bus/vehicles";
+import { busyDirs, type RouteVehicles } from "@/components/bus/vehicles";
 import type { Dir, Route } from "@/data";
 import type { Computed } from "@/logic";
 
@@ -94,18 +95,30 @@ export function BusRouteRealtime({ no, today, now, isWeekend, vehicles, liveStat
 }
 
 function Live({ today: { r, c }, now, v, status }: { today: { r: Route; c: Computed }; now: number; v: RouteVehicles; status: LiveState["status"] }) {
-  // 預設方向要等第一筆即時資料到了才決定（直接打開路線頁時，一開始還沒有資料）。
+  // 預設方向要等第一筆即時資料到了才決定（直接打開路線頁時，一開始還沒有資料），那一次直接到位不滑動。
   // 決定之後就固定，不會因為車開走而在使用者眼前換方向；使用者自己選過就照他的
-  const [picked, setDir] = useState<Dir | null>(null);
-  if (picked === null && status === "ok") setDir(v.dir);
-  const dir = picked ?? v.dir;
-  const stops = stopsOf(r, dir);
-  const spots = v.spots[dir];
+  const [picked, setPicked] = useState<{ dir: Dir; auto: boolean } | null>(null);
+  if (picked === null && status === "ok") setPicked({ dir: v.dir, auto: true });
+  const dir = picked?.dir ?? v.dir;
   const st = routeStatus(r, c, now);
 
-  const sub = (i: number) => {
-    if (dir !== "up" || i !== 0 || !st.running) return null;
-    return <span className="truncate text-xs text-text-secondary">排{c.queue}</span>;
+  const page = (d: Dir) => {
+    const stops = stopsOf(r, d);
+    const up = d === "up";
+    return {
+      height: listHeight(stops.length),
+      node: (
+        <StationListWithProgress
+          label={`${dirLabel(r, d)}的停靠站與即時位置`}
+          stops={stops}
+          spots={v.spots[d]}
+          known={status === "ok"}
+          departure={up ? { big: st.big, small: st.small, sr: st.running ? "下一班 " : undefined } : undefined}
+          firstSub={up && st.running && <span className="truncate text-xs text-text-secondary">排{c.queue}</span>}
+          turnIndex={up ? stops.length - 1 : 0}
+        />
+      ),
+    };
   };
 
   return (
@@ -113,25 +126,18 @@ function Live({ today: { r, c }, now, v, status }: { today: { r: Route; c: Compu
       <DirectionSegmentedControl
         label="行駛方向"
         value={dir}
-        onChange={setDir}
+        onChange={(d) => setPicked({ dir: d, auto: false })}
+        instant={!picked || picked.auto}
         options={[
           { value: "up", label: dirLabel(r, "up") },
           { value: "down", label: dirLabel(r, "down") },
         ]}
-        busy={{ up: v.spots.up.length > 0, down: v.spots.down.length > 0 }}
+        busy={busyDirs([v])}
       />
-      <h2 id="stops-title" className="sr-only">
-        {dirLabel(r, dir)}的停靠站與即時位置
-      </h2>
-      <StationListWithProgress
-        key={dir}
-        stops={stops}
-        spots={spots}
-        departure={dir === "up" ? { big: st.big, small: st.small, sr: st.running ? "下一班 " : undefined } : undefined}
-        subOf={sub}
-        turnIndex={dir === "up" ? stops.length - 1 : 0}
-        labelledBy="stops-title"
-      />
+      <h2 className="sr-only">停靠站與即時位置</h2>
+      <div className="numo-card">
+        <DirectionPager dir={dir} instant={!picked || picked.auto} up={page("up")} down={page("down")} />
+      </div>
     </>
   );
 }

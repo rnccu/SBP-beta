@@ -28,9 +28,21 @@ const INITIAL_OVERRIDE: Override = TEST_AT
 
 function useNow(override: Override) {
   const [tick, setTick] = useState(() => Date.now());
+  // 對齊整分更新（「幾分後」和手機時鐘同一刻換），回到前景時立刻對時
   useEffect(() => {
-    const id = setInterval(() => setTick(Date.now()), 15000);
-    return () => clearInterval(id);
+    let id: ReturnType<typeof setTimeout>;
+    const sync = () => {
+      clearTimeout(id);
+      const t = Date.now();
+      setTick(t);
+      id = setTimeout(sync, 60_000 - (t % 60_000) + 20);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
   if (override.on) return { now: override.mins, isWeekend: override.weekend };
   const { mins, isWeekend } = taipeiClock(tick);

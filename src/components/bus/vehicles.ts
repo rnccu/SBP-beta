@@ -14,6 +14,7 @@
 import type { Dir, Route } from "@/data";
 import type { Computed } from "@/logic";
 import type { LiveBus } from "@/live";
+import { progressBetween } from "@/geo";
 import type { BusSpot } from "./realtime";
 
 export type RouteVehicles = {
@@ -53,9 +54,16 @@ export function routeVehicles(r: Route, buses: LiveBus[] | null): RouteVehicles 
     if (!b.presumed) count++;
     const { p, onStop } = pos;
     // 去程：停在折返站以前（含折返站）；離開折返站的已經不屬於去程
-    if (p < T || (p === T && onStop)) up.push({ at: p, onStop });
+    const spot = (list: string[], at: number): BusSpot => ({
+      id: b.id,
+      at,
+      onStop,
+      ...(!onStop && { f: progressBetween(list[at], list[at + 1], b.pos) }),
+      ...(b.presumed && { presumed: true }),
+    });
+    if (p < T || (p === T && onStop)) up.push(spot(r.stops, p));
     // 返程：從折返站開始（停在折返站、離開折返站往返程第二站，以及之後）
-    if (p >= T) down.push({ at: p - T, onStop });
+    if (p >= T) down.push(spot(r.down, p - T));
   }
   return { spots: { up, down }, count, dir: down.length > 0 && up.length === 0 ? "down" : "up" };
 }
@@ -70,7 +78,7 @@ export function parkedBuses(computed: { r: Route; c: Computed }[], fetched: Live
   return computed
     .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= PARK_MINS)
     .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
-    .map(({ r }) => ({ no: r.no, dir: "up", stop: r.stops[0], onStop: true, presumed: true }));
+    .map(({ r }) => ({ id: `parked-${r.no}`, no: r.no, dir: "up", stop: r.stops[0], onStop: true, presumed: true }));
 }
 
 /** 即時資料＋預設停在行政大樓的車；兩者都沒有時是 null（畫面只看班表） */
@@ -89,6 +97,11 @@ export function buildVehicles(routes: Route[], buses: LiveBus[] | null): Vehicle
   return out;
 }
 
-/** 某方向有沒有車（任何一條路線） */
-export const hasBus = (v: Vehicles, dir: Dir, nos?: string[]) =>
-  Object.entries(v).some(([no, rv]) => (!nos || nos.includes(no)) && rv.spots[dir].length > 0);
+/**
+ * 方向切換器的小綠點：這個方向有沒有「另一張圖看不到的車」。
+ * 停在折返站的車兩張圖都畫，不用提示；它離開折返站、從原本那張圖開出去時，另一個方向的點才亮起來接手。
+ */
+export const busyDirs = (list: RouteVehicles[]): Record<Dir, boolean> => {
+  const only = (d: Dir, other: Dir) => list.some(({ spots }) => spots[d].some((s) => !spots[other].some((o) => o.id === s.id)));
+  return { up: only("up", "down"), down: only("down", "up") };
+};

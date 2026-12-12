@@ -1,6 +1,7 @@
 // Figma directionSegmentedControl（1:1702）：內凹軌道上浮起一顆選中的按鈕
 import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, FADE, SLIDE, SLIDE_EASE } from "./motion";
 
 type Option<T extends string> = { value: T; label: string };
 
@@ -11,6 +12,7 @@ export function DirectionSegmentedControl<T extends string>({
   label,
   marker,
   busy,
+  instant,
 }: {
   options: Option<T>[];
   value: T;
@@ -20,6 +22,8 @@ export function DirectionSegmentedControl<T extends string>({
   marker?: ReactNode;
   /** 各方向有沒有車：沒選中的方向有車時，在標籤旁亮綠 1 小點 */
   busy?: Partial<Record<T, boolean>>;
+  /** 不是使用者換的：選取塊直接到位 */
+  instant?: boolean;
 }) {
   // 單選群組的鍵盤操作：Tab 只停在選中的那一個，方向鍵換選項（選取跟著焦點走）
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -31,7 +35,18 @@ export function DirectionSegmentedControl<T extends string>({
     e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[i]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="flex h-9 items-center rounded-full bg-surface px-2 py-1 shadow-segment-track">
+    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="relative flex h-9 items-center rounded-full bg-surface px-2 py-1 shadow-segment-track">
+      {/* 選取塊只有一個，換選項時滑過去（寬度 = 一格＋左右各 4px） */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-1 left-1 rounded-full border border-white bg-surface shadow-segment transition-transform motion-reduce:transition-none"
+        style={{
+          width: `calc((100% - 16px) / ${options.length} + 8px)`,
+          transform: `translateX(calc((100% - 8px) * ${options.findIndex((o) => o.value === value)}))`,
+          transitionDuration: `${instant ? 0 : SLIDE}ms`,
+          transitionTimingFunction: SLIDE_EASE,
+        }}
+      />
       {options.map((o) => {
         const on = o.value === value;
         const dot = !on && !!busy?.[o.value];
@@ -48,15 +63,15 @@ export function DirectionSegmentedControl<T extends string>({
               on ? "font-bold" : "font-medium",
             )}
           >
-            {on && <span aria-hidden="true" className="absolute inset-y-0 -inset-x-1 rounded-full border border-white bg-surface shadow-segment" />}
             <span className="relative flex min-w-0 items-center gap-1">
               {on && marker}
               <span className="truncate leading-[1.5]">{o.label}</span>
               {/* 小綠點的位置一直都在（沒車時透明），所以亮起來時標籤不會位移；選中的項目兩側也一樣寬 */}
               <span
                 aria-hidden="true"
-                className="size-1.5 shrink-0 rounded-full bg-primary shadow-[0_0_4px_var(--color-primary)] transition-opacity duration-300"
-                style={{ opacity: dot ? 1 : 0 }}
+                className="size-1.5 shrink-0 rounded-full bg-primary shadow-[0_0_4px_var(--color-primary)] transition-[opacity,transform] motion-reduce:transition-none"
+                // 車從這個方向的終點開出去之後，另一個方向的點才亮
+                style={{ opacity: dot ? 1 : 0, transform: `scale(${dot ? 1 : 0})`, transitionDuration: `${FADE}ms`, transitionDelay: `${dot ? EXIT_MS / 2 : 0}ms` }}
               />
               {dot && <span className="sr-only">（這個方向有車）</span>}
             </span>

@@ -67,11 +67,21 @@
 | 路線即時動態 | `#route-1`、`#route-2`、`#route-3`（平日假日同一頁） | busRouteOne／Two／ThreeRealtime 1:2665、1:2683、1:2701 |
 | 班表與規定 | `#info`（`#ride` 捲到乘車規定） | 由 busRouteInfo 1:1713 組成 |
 
-元件在 `src/components/bus/`，檔名對應 Figma 元件：BusNavigationHeader、BusRouteList（realtimeBusRow）、BusInfoTags、DirectionSegmentedControl、StationListWithProgress（含 busStatusBar、realtimeBusState、busRouteProgressWithState）、BusTypeIndicator、ArrivalStatus、BusRouteInfo、DepartureSchedule。路線軸上的車一律用 `BusMarker.tsx` 的 `RailCar`，首頁與路線頁的動畫相同。
+元件在 `src/components/bus/`，檔名對應 Figma 元件：BusNavigationHeader、BusRouteList（realtimeBusRow）、BusInfoTags、DirectionSegmentedControl、StationListWithProgress（含 busStatusBar、realtimeBusState、busRouteProgressWithState）、BusTypeIndicator、ArrivalStatus、BusRouteInfo、DepartureSchedule。路線軸上的車一律用 `BusMarker.tsx` 的 `Cars`，首頁、路線頁、介紹頁的動畫相同。
 
 和 Figma 不同的地方：「停靠中」膠囊的字用 text-primary。Figma 的 #F0F0F0 在綠 1 上對比只有 1.8:1。
 
 Figma 有、本版不做：我的動線（個人課表卡）、鬧鐘提醒、即時動態回報（擁擠度）、登入。
+
+## 動畫
+
+每個會動的東西都要答得出三件事：發生了什麼、從哪來、往哪去。答不出來就不要動。
+
+- 同一個東西從頭到尾是同一個元素，用移動和變形換狀態，不是拿掉再放一個新的。
+- 知道去向就往那裡走；不知道（訊號中斷）就原地淡出，不演成開走。
+- 資訊不等動畫：旁白立刻更新，畫面上的文字最多晚 0.24 秒。
+- 隨時能被打斷，從當下接著走，不鎖操作。
+- 時間與曲線只在 `motion.ts` 定義。各事件的動畫見 [docs/bus-position-logic.md](docs/bus-position-logic.md) 第 8 節。
 
 ## 標誌
 

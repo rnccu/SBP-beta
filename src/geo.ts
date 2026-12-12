@@ -5,16 +5,19 @@
 // 站牌座標來源：
 // - 行政大樓、百年樓、藝文中心（又稱國際大樓）、山居學習中心、自強十舍、研創中心、六期運動場：Sami 提供（2026-12-09，實地座標）
 // - 好漢坡：OpenStreetMap 的 bus_stop 節點（© OpenStreetMap contributors，ODbL），2026-12-09 以 Overpass API 查詢；同名站有兩個站牌時取平均
-// - 自強一二三舍：OSM 沒有同名站牌，暫用最近的「大草坪(自強宿舍)」站牌，之後可以實地校正
+// - 自強一二三舍：3 路停靠這一站時車機回報的座標（2026-12-12 17:22，車速 0，兩筆平均）。
+//   原本暫用「大草坪(自強宿舍)」站牌，離實際停靠處約 500 公尺
 import type { Dir } from "@/data";
 import { readStore, writeStore } from "@/lib/storage";
 
-export const STOP_COORDS: Record<string, [lat: number, lon: number]> = {
+export type LatLon = [lat: number, lon: number];
+
+export const STOP_COORDS: Record<string, LatLon> = {
   行政大樓: [24.986389, 121.574778],
   百年樓: [24.9825, 121.573417],
   藝文中心: [24.981417, 121.57225], // 又稱國際大樓
   好漢坡: [24.98035, 121.5704],
-  自強一二三舍: [24.97839, 121.574],
+  自強一二三舍: [24.97911, 121.56915],
   山居學習中心: [24.979472, 121.570694],
   自強十舍: [24.98, 121.57175],
   研創中心: [24.979778, 121.5745],
@@ -30,11 +33,22 @@ export const NEAR_METERS = 150;
 /** 在這些站的人通常要下山，預設打開返程；行政大樓與其他所有情況都打開去程 */
 export const DOWN_STOPS = ["藝文中心", "自強十舍", "山居學習中心", "研創中心", "六期運動場"];
 
-export function meters([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) {
+export function meters([lat1, lon1]: LatLon, [lat2, lon2]: LatLon) {
   const rad = Math.PI / 180;
   const x = (lon2 - lon1) * rad * Math.cos(((lat1 + lat2) / 2) * rad);
   const y = (lat2 - lat1) * rad;
   return Math.hypot(x, y) * 6371000;
+}
+
+/**
+ * 車在 a、b 兩站之間走了多少（0～1）：離 a 的距離佔「離 a＋離 b」的比例。
+ * 不需要道路形狀，彎路上也會從 0 走到 1；沒有座標時是 undefined。
+ */
+export function progressBetween(a: string, b: string, pos?: LatLon): number | undefined {
+  const [A, B] = [STOP_COORDS[a], STOP_COORDS[b]];
+  if (!pos || !A || !B) return undefined;
+  const da = meters(pos, A);
+  return Math.round((da / (da + meters(pos, B))) * 100) / 100;
 }
 
 /** 最近的站，超過 max（預設 NEAR_METERS，自動選方向用）就回傳 null */
