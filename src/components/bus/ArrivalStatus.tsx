@@ -10,8 +10,8 @@ const TONE: Record<ArrivalTone, string> = {
   pale: "border-white bg-primary-pale text-text-primary shadow-pill-pale",
   // 進站中：綠 2（和路線圖上「下一站」的亮綠點同色）
   arriving: "border-white/60 bg-primary-light text-text-primary shadow-pill-pale",
-  // 停靠中：綠 1 實心，Figma 用 #F0F0F0 字
-  active: "border-primary/20 bg-primary text-surface shadow-pill-active",
+  // 停靠中：綠 1 實心。Figma 用 #F0F0F0 字，對比只有 1.8:1，改用主要文字色（5.4:1）
+  active: "border-primary/20 bg-primary text-text-primary shadow-pill-active",
 };
 
 export function ArrivalStatus({ tone, big, small, srPrefix }: { tone: ArrivalTone; big: string; small?: string; srPrefix?: string }) {

@@ -6,7 +6,8 @@
 // - 行政大樓、百年樓、藝文中心（又稱國際大樓）、山居學習中心、自強十舍、研創中心、六期運動場：Sami 提供（2026-12-09，實地座標）
 // - 好漢坡：OpenStreetMap 的 bus_stop 節點（© OpenStreetMap contributors，ODbL），2026-12-09 以 Overpass API 查詢；同名站有兩個站牌時取平均
 // - 自強一二三舍：OSM 沒有同名站牌，暫用最近的「大草坪(自強宿舍)」站牌，之後可以實地校正
-import type { Dir } from "@/components/bus/realtime";
+import type { Dir } from "@/data";
+import { readStore, writeStore } from "@/lib/storage";
 
 export const STOP_COORDS: Record<string, [lat: number, lon: number]> = {
   行政大樓: [24.986389, 121.574778],
@@ -27,7 +28,7 @@ export const MARK_METERS = 300;
 export const NEAR_METERS = 150;
 
 /** 在這些站的人通常要下山，預設打開返程；行政大樓與其他所有情況都打開去程 */
-const DOWN_STOPS = new Set(["藝文中心", "自強十舍", "山居學習中心", "研創中心", "六期運動場"]);
+export const DOWN_STOPS = ["藝文中心", "自強十舍", "山居學習中心", "研創中心", "六期運動場"];
 
 export function meters([lat1, lon1]: [number, number], [lat2, lon2]: [number, number]) {
   const rad = Math.PI / 180;
@@ -48,7 +49,7 @@ export function nearestStop(pos: [number, number], max = NEAR_METERS): string | 
 }
 
 export function dirForStop(stop: string | null): Dir {
-  return stop && DOWN_STOPS.has(stop) ? "down" : "up";
+  return stop && DOWN_STOPS.includes(stop) ? "down" : "up";
 }
 
 /** 開頁時取一次位置（最多等 5 秒）。拒絕、不支援、逾時都回傳 null */
@@ -69,25 +70,10 @@ export type GeoPref = "on" | "off" | null;
 const GEO_KEY = "sbp.geo";
 const SEEN_KEY = "sbp.onboarded";
 
-const read = (k: string) => {
-  try {
-    return localStorage.getItem(k);
-  } catch {
-    return null;
-  }
-};
-const write = (k: string, v: string) => {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* 無痕模式等不能寫入時就只在這次有效 */
-  }
-};
-
 export const getGeoPref = (): GeoPref => {
-  const v = read(GEO_KEY);
+  const v = readStore("localStorage", GEO_KEY);
   return v === "on" || v === "off" ? v : null;
 };
-export const setGeoPref = (v: "on" | "off") => write(GEO_KEY, v);
-export const hasSeenOnboarding = () => read(SEEN_KEY) === "1";
-export const markOnboardingSeen = () => write(SEEN_KEY, "1");
+export const setGeoPref = (v: "on" | "off") => writeStore("localStorage", GEO_KEY, v);
+export const hasSeenOnboarding = () => readStore("localStorage", SEEN_KEY) === "1";
+export const markOnboardingSeen = () => writeStore("localStorage", SEEN_KEY, "1");

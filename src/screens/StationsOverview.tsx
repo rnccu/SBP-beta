@@ -8,13 +8,15 @@ import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedCo
 import { StationRouteMatrix } from "@/components/bus/StationRouteMatrix";
 import { BusInfoTag, BusInfoTags } from "@/components/bus/BusInfoTags";
 import { BusRouteList, SectionTitle, type BusRouteListItem } from "@/components/bus/BusRouteList";
+import { LiveNotice } from "@/components/bus/LiveNotice";
 import { Footer } from "@/components/bus/Footer";
 import { RouteBadge } from "@/components/bus/RouteBadge";
 import { BusRouteRealtime } from "@/screens/BusRouteRealtime";
 import { cn } from "@/lib/utils";
 import { ROUTE_NOS, routeHref, routeStatus } from "@/components/bus/model";
-import { mergedStops, routeTitle, type Dir } from "@/components/bus/realtime";
-import type { Route } from "@/data";
+import { mergedStops, routeTitle } from "@/components/bus/realtime";
+import type { Dir, Route } from "@/data";
+import type { Live } from "@/live";
 import type { Computed } from "@/logic";
 import { MARK_METERS, STOP_COORDS, dirForStop, getGeoPref, locateOnce, nearestStop } from "@/geo";
 
@@ -32,12 +34,13 @@ type Props = {
   now: number;
   /** 已整理好的車輛位置（vehicles.ts）：路線圖、路線摘要、右欄路線頁、方向切換器都讀這一份 */
   vehicles: Vehicles;
+  liveStatus: Live["status"];
   testSlot?: ReactNode;
   /** 寬螢幕：右欄顯示的路線；手機與平板直放沒有右欄 */
   selected?: string;
 };
 
-export function StationsOverview({ computed, isWeekend, now, vehicles, testSlot, selected }: Props) {
+export function StationsOverview({ computed, isWeekend, now, vehicles, liveStatus, testSlot, selected }: Props) {
   const [dir, setDir] = useState<Dir>(DIR_PARAM ?? "up");
   // 依位置自動選了方向時記下站名，在切換器上顯示小定位圖示
   const [autoStop, setAutoStop] = useState<string | null>(null);
@@ -93,17 +96,20 @@ export function StationsOverview({ computed, isWeekend, now, vehicles, testSlot,
   const rows: (BusRouteListItem & { no: string; live: boolean; off: boolean })[] = ROUTE_NOS.map((no) => {
     const today = computed.find(({ r }) => r.no === no);
     const st = today ? routeStatus(today.r, today.c, now) : null;
-    const live = vehicles[no]?.count ?? 0;
+    const v = vehicles[no] ?? NO_VEHICLES;
+    const live = v.count;
+    // 圓牌亮綠的條件和路線圖上的圓牌一樣：圖上有畫車（含發車前推定停在起站的）
+    const lit = v.spots.up.length + v.spots.down.length > 0;
     const queue = today && st?.running ? today.c.queue : null;
     const title = routeTitle({ no });
     return {
       key: no,
       href: routeHref(no),
       title,
-      lead: <RouteBadge no={no} live={live > 0} off={!st?.running} />,
+      lead: <RouteBadge no={no} live={lit} off={!st?.running} />,
       label: [title, st ? st.sr : `${day}不行駛`, queue && `行政大樓排${queue}`, live > 0 && `${live} 台車行駛中`].filter(Boolean).join("，"),
       no,
-      live: live > 0,
+      live: lit,
       off: !st?.running,
       tags: (
         <BusInfoTags>
@@ -141,7 +147,8 @@ export function StationsOverview({ computed, isWeekend, now, vehicles, testSlot,
             ) : null
           }
         />
-        <StationRouteMatrix routes={computed} stations={stations} dir={dir} vehicles={vehicles} now={now} here={here} />
+        <LiveNotice status={liveStatus} />
+        <StationRouteMatrix routes={computed} stations={stations} dir={dir} vehicles={vehicles} known={liveStatus === "ok"} now={now} here={here} />
         </div>
 
         <div className="flex flex-col gap-4">
@@ -188,7 +195,7 @@ export function StationsOverview({ computed, isWeekend, now, vehicles, testSlot,
               now={now}
               isWeekend={isWeekend}
               vehicles={vehicles[selected] ?? NO_VEHICLES}
-              onBack={() => {}}
+              liveStatus={liveStatus}
             />
           </div>
         )}

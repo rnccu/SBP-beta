@@ -2,7 +2,7 @@
 // 只用車輛位置（GetBusData）與停靠站（GetBusEvent）。
 // 開放資料沒有政大校車的預估到站時間；車上人數與擁擠度數值不會變動、車輛規格與總務處公告不符，所以都不使用。
 import { useEffect, useState } from "react";
-import { BUS_DATA } from "./data";
+import { BUS_DATA, type Dir } from "./data";
 
 export const BASE = "https://tcgbusfs.blob.core.windows.net/blobbus/";
 export const POLL_MS = 10_000;
@@ -11,10 +11,10 @@ export const GPS_MAX_AGE = 3 * 60_000; // 車機超過 3 分鐘沒回報就當�
 // 離站後超過 10 分鐘都沒有抵達下一站（校園內站距很短），就不再顯示位置
 export const MOVING_MAX_AGE = 10 * 60_000;
 export const KEEP_ON_ERROR = 60_000; // 偶爾抓取失敗時，沿用 1 分鐘內的上一筆資料，避免畫面閃爍
+export const FETCH_TIMEOUT = 8_000; // 一次請求（含下載）最久等多久；沒有上限的話，連線卡住時輪詢會整個停住
 
-type Dir = "up" | "down";
-export type LiveBus = { no: string; dir: Dir; stop: string; onStop: boolean };
-export type Live = { buses: LiveBus[] } | null;
+/** presumed：依班表推定停在起站的車（vehicles.ts parkedBuses），不是實際回報的位置 */
+export type LiveBus = { no: string; dir: Dir; stop: string; onStop: boolean; presumed?: true };
 
 // 用車子所在的站牌判斷路線與方向，不用車牌（同一輛車一天內會換路線）。
 // 站牌 ID（取自 nccu.5284.com.tw）→ 正式版的站名。每條路線、每個方向的 ID 都不同。
@@ -50,7 +50,7 @@ export type LoadStat = { name: string; status: number; gzBytes: number; jsonByte
 
 async function load<T>(name: string, stats?: LoadStat[]): Promise<T[]> {
   const t0 = performance.now();
-  const res = await fetch(`${BASE}${name}.gz`, { cache: "no-store" });
+  const res = await fetch(`${BASE}${name}.gz`, { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT) });
   if (!res.ok || !res.body) {
     stats?.push({ name, status: res.status, gzBytes: 0, jsonBytes: 0, fetchMs: performance.now() - t0, unzipMs: 0, parseMs: 0, rows: 0 });
     throw new Error(`${name} ${res.status}`);
@@ -142,16 +142,26 @@ export function mockLive(routes: { no: string; stops: string[]; down: string[] }
   });
 }
 
-/** 營運時間內、頁面在前景時每 10 秒更新；抓不到或瀏覽器不支援時回傳 null，頁面照原本的班表顯示 */
+/**
+ * 即時資料的狀態。「沒有車」和「沒有資料」是兩回事，畫面要分得出來：
+ *   off     不在抓取時段（liveWindow），只看班表
+ *   loading 還沒收到第一筆（或離開太久、舊資料已經過期）
+ *   ok      buses 可用；空陣列就是真的沒有車
+ *   error   抓不到，或瀏覽器不支援解壓縮
+ */
+export type Live = { status: "off" | "loading" | "error"; buses: null } | { status: "ok"; buses: LiveBus[] };
+const NONE = { off: { status: "off", buses: null }, loading: { status: "loading", buses: null }, error: { status: "error", buses: null } } as const;
+
+/** 抓取時段內、頁面在前景時每 10 秒更新 */
 export function useLive(enabled: boolean): Live {
-  const [live, setLive] = useState<Live>(null);
+  const [live, setLive] = useState<Live>(enabled ? NONE.loading : NONE.off);
   useEffect(() => {
-    if (!enabled || typeof DecompressionStream === "undefined") {
-      setLive(null);
-      return;
-    }
+    if (!enabled) return setLive(NONE.off);
+    if (typeof DecompressionStream === "undefined") return setLive(NONE.error);
+    setLive(NONE.loading);
     let alive = true;
     let lastOk = 0;
+    const expired = () => Date.now() - lastOk > KEEP_ON_ERROR;
     const memory = new Map<string, BusData>();
     let busy = false; // 同一時間只有一個請求：回到前景時若上一個請求還沒回來，不另開一條輪詢
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -163,18 +173,23 @@ export function useLive(enabled: boolean): Live {
       try {
         const buses = await fetchLive(memory);
         lastOk = Date.now();
-        if (alive) setLive({ buses });
+        if (alive) setLive({ status: "ok", buses });
       } catch {
-        // 偶爾失敗：1 分鐘內沿用上一筆，超過才清掉（畫面回到只看班表）
-        if (alive && Date.now() - lastOk > KEEP_ON_ERROR) setLive(null);
+        // 偶爾失敗或逾時：1 分鐘內沿用上一筆，超過才清掉（畫面回到只看班表）
+        if (alive && expired()) setLive(NONE.error);
       }
       busy = false;
       // 固定 10 秒一輪（從這次請求開始算），不會因為下載時間累加而越拖越長
       if (alive) timer = setTimeout(tick, Math.max(0, POLL_MS - (Date.now() - started)));
     };
-    const onVisible = () => document.visibilityState === "visible" && tick();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      // 離開太久再回來：先拿掉過期的位置，不等新資料回來才換
+      if (lastOk && expired()) setLive((l) => (l.status === "ok" ? NONE.loading : l));
+      void tick();
+    };
     document.addEventListener("visibilitychange", onVisible);
-    tick();
+    void tick();
     return () => {
       alive = false;
       clearTimeout(timer);

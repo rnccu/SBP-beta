@@ -4,16 +4,15 @@
 // 兩站中間的「行駛中」標示剛好落在分隔線的高度（列頂 + 69px）。
 // Figma 的 busRouteProgress 是固定 4 站的 SVG；本專案各路線站數不同，改用同樣的內凹陰影以 CSS 逐站組出。
 import type { ReactNode } from "react";
-import { useState } from "react";
-import { StopGlow } from "./BusMarker";
-import { FLOW, syncDelay } from "./motion";
+import { RailCar, progressOf, useTracked } from "./BusMarker";
 import { ArrivalStatus, type ArrivalTone } from "./ArrivalStatus";
 import { BusTypeIndicator } from "./BusTypeIndicator";
-import { groupSpots, MARK_TEXT, marksOf, type BusSpot, type Mark } from "./realtime";
+import { groupSpots, MARK_TEXT, marksOf, type BusSpot, type Mark, type Spot } from "./realtime";
 
 const ROW = 58; // realtimeBusRow 高度
 const CENTER = ROW / 2; // 站點中心
 const STEP_GAP = 22; // 列間：10 + 分隔線 2 + 10
+const STEP = ROW + STEP_GAP; // 相鄰兩站中心的距離
 const RAIL_X = 15; // 軸線左緣（20px 站點置中於 x=17）
 
 export type Departure = { big: string; small?: string; sr?: string };
@@ -44,7 +43,7 @@ export function StationListWithProgress({ stops, spots, departure, subOf, turnIn
       <span
         aria-hidden="true"
         className="absolute w-1 rounded-full bg-surface shadow-dimple"
-        style={{ left: 16 + RAIL_X, top: 20 + CENTER, height: (stops.length - 1) * (ROW + STEP_GAP) }}
+        style={{ left: 16 + RAIL_X, top: 20 + CENTER, height: (stops.length - 1) * STEP }}
       />
       {stops.map((name, i) => {
         const last = i === stops.length - 1;
@@ -54,17 +53,15 @@ export function StationListWithProgress({ stops, spots, departure, subOf, turnIn
         const showDeparture = i === 0 && !mark && departure;
         return (
           <li key={`${i}-${name}`} className="relative flex gap-2.5">
-            {/* busStatusBar：本站這一段的軸線、站點、車輛 */}
+            {/* busStatusBar：站點與公車圖示；車（綠線、綠點）由下面的 Cars 畫 */}
             <div aria-hidden="true" className="relative w-[63px] shrink-0">
-              {/* 有車行駛的那一段：從本站中心畫到下一站中心 */}
-              {nBusLeaving > 0 && !last && <LiveSegment top={CENTER} height={ROW + STEP_GAP} />}
-              <RealtimeBusState here={nBusHere > 0} />
+              <StopDot />
               {nBusHere > 0 && (
                 <span className="absolute left-6 z-[3] -translate-y-1/2" style={{ top: CENTER }}>
                   <BusTypeIndicator count={nBusHere} />
                 </span>
               )}
-              {/* 行駛中只用綠色路段表示，不放公車圖示；多台車在同一段時旁邊標 ×N */}
+              {/* 行駛中只用綠線表示，不放公車圖示；多台車在同一段時旁邊標 ×N */}
               {nBusLeaving > 1 && !last && (
                 <span className="absolute left-6 z-[3] -translate-y-1/2 text-xs font-bold leading-none text-text-primary tnum" style={{ top: ROW + STEP_GAP / 2 }}>
                   ×{nBusLeaving}
@@ -90,27 +87,30 @@ export function StationListWithProgress({ stops, spots, departure, subOf, turnIn
           </li>
         );
       })}
+      <li aria-hidden="true" className="contents">
+        <Cars spots={groups} count={stops.length} />
+      </li>
     </ol>
   );
 }
 
-/** 有車行駛的軸線段：和首頁路線圖同一條綠線（綠 1），線上光澤往前滑、全站同一拍 */
-function LiveSegment({ top, height }: { top: number; height: number }) {
-  const [delay] = useState(() => syncDelay(FLOW));
+/**
+ * 軸線上的車：和首頁路線圖同一個元件（RailCar），離站、行駛、進站的動畫與綠線長度都一樣。
+ * 台數由公車圖示膠囊或 ×N 標示，所以這裡不另外顯示（count 固定 1）。
+ */
+function Cars({ spots, count }: { spots: Spot[]; count: number }) {
+  const cars = useTracked(spots);
+  const ys = Array.from({ length: count }, (_, i) => i * STEP);
   return (
-    <span className="absolute z-[1] w-1 overflow-hidden rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" style={{ left: RAIL_X, top, height }}>
-      <span className="rail-flow absolute inset-x-0 -top-5 bottom-0" style={{ animationDelay: delay }} />
-    </span>
+    <div aria-hidden="true" className="pointer-events-none absolute w-1" style={{ left: 16 + RAIL_X, top: 20 + CENTER }}>
+      {cars.map((b) => (
+        <RailCar key={b.id} ys={ys} half={STEP / 2} q={progressOf(b)} count={1} present={!b.leaving} entering={b.entering} />
+      ))}
+    </div>
   );
 }
 
-/** Figma realtimeBusState：站點。沒車是內凹圓點，車在站上時換成發光的綠點 */
-function RealtimeBusState({ here }: { here: boolean }) {
-  return (
-    <span className="absolute z-[2] size-5" style={{ left: RAIL_X - 8, top: CENTER - 10 }}>
-      <span className="absolute inset-0 rounded-full bg-surface shadow-dimple" />
-      {/* 停靠中：和首頁路線圖同一顆綠點（綠 1、全站同步脈動） */}
-      {here && <StopGlow className="absolute left-0.5 top-0.5" />}
-    </span>
-  );
+/** Figma realtimeBusState：站點的內凹圓點。車停在站上時，Cars 的綠點會蓋在上面 */
+function StopDot() {
+  return <span className="absolute z-[1] size-5 rounded-full bg-surface shadow-dimple" style={{ left: RAIL_X - 8, top: CENTER - 10 }} />;
 }

@@ -1,5 +1,8 @@
 // 班表與乘車資訊：資料來源為總務處事務組公告（115 學年度第一學期）
 
+/** 去程（上山）／返程（下山） */
+export type Dir = "up" | "down";
+
 export type Route = {
   id: string;
   no: string;
@@ -77,9 +80,29 @@ export type Info = {
   note?: string;
 };
 
-const WEEKDAYS = "星期一至五上課日";
+export const WEEKDAYS = "星期一至五上課日";
 export const HOLI = "星期六、日及國定假日";
 
+/**
+ * 落在星期一到五的國定假日與補假，這些日子行駛假日班表。
+ * 來源：國立政治大學 115 學年度行事曆（115 年 7 月版）https://aca.nccu.edu.tw/download/calendar115_ch_new.pdf
+ * 校慶、校際活動週是「停課」不是國定假日，不列；寒暑假與春節的班表由總務處另行公告，也不在這裡處理。
+ * 每學年要更新，HOLIDAYS_UNTIL 之後只能判斷星期六、日（開發模式會在 console 提醒）。
+ */
+export const HOLIDAYS_UNTIL = "2027-07-31";
+export const HOLIDAYS = new Set([
+  "2026-09-25", // 中秋節
+  "2026-09-28", // 教師節
+  "2026-10-09", // 國慶日補假
+  "2026-10-26", // 臺灣光復暨金門古寧頭大捷紀念日補假
+  "2026-12-25", // 行憲紀念日
+  "2027-01-01", // 開國紀念日
+  "2027-02-04", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", // 小年夜、除夕、春節與補假
+  "2027-03-01", // 和平紀念日補假
+  "2027-04-05", "2027-04-06", // 民族掃墓節、兒童節補假
+  "2027-04-30", // 勞動節補假
+  "2027-06-09", // 端午節
+]);
 
 export const INFO: Info[] = [
   {
@@ -120,5 +143,7 @@ export const MODE_NOTE = {
   weekend: "假日 1 路不行駛。2、3 路共用同一組發車班距：09:00–18:00 的整點班次行駛 2 路，其餘班次行駛 3 路。",
 };
 
+/** 班表公告的學期；換班表時和 SOURCE_URL 一起改 */
+export const SEMESTER = "115-1";
 export const SOURCE_URL =
   "https://nccuga.nccu.edu.tw/zh/%E8%A8%8A%E6%81%AF%E5%85%AC%E5%91%8A_/%E4%BA%8B%E5%8B%99%E7%B5%84/5872-123";

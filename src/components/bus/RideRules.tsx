@@ -1,6 +1,6 @@
 // 所有路線共通的乘車規定與資料來源。只在「班表與規定」頁完整列出；其他地方只連過來。
 import { Fragment, type ReactNode } from "react";
-import { SOURCE_URL } from "@/data";
+import { INFO, SEMESTER, SOURCE_URL } from "@/data";
 import { Phr } from "./Phr";
 
 const RIDE: { k: string; body: ReactNode }[] = [
@@ -14,7 +14,7 @@ const RIDE: { k: string; body: ReactNode }[] = [
     ),
   },
   { k: "搭乘對象", body: <Phr text="本校學生、教職員工、退休人員及校友。目前暫不提供本校師生及教職員工以外之民眾搭乘。" /> },
-  { k: "不可坐過折返站", body: <Phr text="1 路好漢坡、2 路六期運動場、3 路山居學習中心。" /> },
+  { k: "不可坐過折返站", body: <Phr text={`${INFO.map((i) => `${i.no} 路${i.turn}`).join("、")}。`} /> },
   {
     k: "停駛",
     body: (
@@ -58,7 +58,7 @@ export function Sources() {
         <li>
           班表與規定：
           <a className={link} href={SOURCE_URL} target="_blank" rel="noopener">
-            總務處事務組公告（115-1）<span className="sr-only">（另開新視窗）</span>
+            總務處事務組公告（{SEMESTER}）<span className="sr-only">（另開新視窗）</span>
           </a>
         </li>
         <li>

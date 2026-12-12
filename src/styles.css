@@ -3,9 +3,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Figma「Open NCCU iOS」設計 token（figma-redesign 分支）
-  原始色票以 --figma-* 命名，下面的語意變數（--primary、--muted-foreground…）只引用它們；
-  元件只引用語意變數或 @theme 產生的工具類，頁面不寫死色碼。
+  Figma「Open NCCU iOS」設計 token
+  原始色票以 --figma-* 命名，下面的語意變數（--primary…）只引用它們；
+  元件只用 @theme 產生的工具類，頁面不寫死色碼。
   Figma 沒有定義深色模式：theme.ts 暫時不加 .dark，整站固定用這組淺色值。
 */
 :root {
@@ -29,47 +29,17 @@
       綠 1 #59cc95（primary）       車在這裡：停靠中綠點、行駛中綠線、「停靠中」膠囊、選取中的控制項、下一班
       綠 2 #81edb9（primary-light） 快到了：進站中的下一站、「進站中」膠囊
       綠 3 #d4f9e7（primary-pale）  提示底色：將進站、有車的路線圓牌、幾分後發車、離你最近的站
-    不再用透明度調出別的綠；灰綠（secondary-surface）只留給既有 UI 元件，路線與班表不用。
+    不再用透明度調出別的綠；灰綠（secondary-surface）是 Figma 的色票，目前沒有用到。
   */
   --figma-stroke: #e3e3e3; /* arrivalStatus：一般框線 */
   --figma-track: #e2e2e2; /* 時刻表軸線 */
 
-  /* 語意對應（shadcn／coss ui 慣用名稱，元件不用改） */
+  /* 語意對應：全站底色、文字、主色、框線、焦點框 */
   --background: var(--figma-surface);
   --foreground: var(--figma-text-primary);
-  --card: var(--figma-white);
-  --card-foreground: var(--figma-text-primary);
-  --popover: var(--figma-white);
-  --popover-foreground: var(--figma-text-primary);
-
   --primary: var(--figma-primary);
-  --primary-foreground: var(--figma-white);
-  /* 原本「藍色當文字」的位置；綠色當文字對比不足，先用主要文字色 */
-  --brand-ink: var(--figma-text-primary);
-
-  --secondary: var(--figma-secondary-surface);
-  --secondary-foreground: var(--figma-text-primary);
-  --muted: var(--figma-white);
-  --muted-foreground: var(--figma-text-secondary);
-  --accent: var(--figma-secondary-surface);
-  --accent-foreground: var(--figma-text-primary);
-
-  /* 「現在」（下一班、車輛最靠近的站）沿用紅色語意，改用 Figma error 色 */
-  --destructive: var(--figma-error);
-  --destructive-foreground: var(--figma-error);
-  --now: var(--figma-error);
-  --now-ink: var(--figma-error);
-  --info: var(--figma-primary);
-  --info-foreground: var(--figma-text-primary);
-  --success: var(--figma-primary);
-  --success-foreground: var(--figma-text-primary);
-  --warning: var(--figma-error);
-  --warning-foreground: var(--figma-error);
-
   --border: var(--figma-placeholder);
-  --input: var(--figma-neutral-02);
   --ring: var(--figma-primary);
-  --rule-strong: var(--figma-text-primary);
 
   --radius: 0.5rem;
 
@@ -83,33 +53,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
-  --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-brand-ink: var(--brand-ink);
-  --color-now: var(--now);
-  --color-now-ink: var(--now-ink);
-  --color-rule-strong: var(--rule-strong);
 
   /* Figma 色票直接可用：bg-surface、text-text-secondary、bg-primary-light… */
   --color-primary-light: var(--figma-primary-light);
@@ -127,7 +73,6 @@
   --color-track: var(--figma-track);
 
   --font-sans: var(--font-sans);
-  --font-heading: var(--font-sans);
   --font-mono: var(--font-mono);
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -175,12 +120,6 @@
   --text-body2: 0.875rem;
   --text-body2--line-height: 1.5;
   --text-body2--font-weight: 400;
-
-  /* 既有字級階層：rem，用於標題、路線、時間 */
-  --text-display: 2.75rem;
-  --text-display--line-height: 1.05;
-  --text-time: 3rem;
-  --text-time--line-height: 1;
 }
 
 /* busComponents 共用外觀：卡片（busRouteList、stationListWithProgress）、圓形玻璃按鈕、新擬態分隔線 */
@@ -258,13 +197,6 @@
   }
 }
 
-/* Onboarding 圖示輕微浮動 */
-@keyframes ob-float {
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 /* Onboarding logo 進場：放大彈出 */
 @keyframes ob-pop {
   from {
@@ -272,8 +204,6 @@
     transform: scale(0.6);
   }
 }
-
-/* 路線圖上的車：配不到前一次位置時淡入、離開時淡出 */
 
 /* ── 停靠中綠點（綠 1）：圓心對稱的光暈＋凸起高光；脈動是一圈細環，全站同一拍（animation-delay 由 syncDelay 對齊） ── */
 .stop-core {
@@ -287,7 +217,7 @@
 .stop-ring {
   box-shadow: 0 0 0 2px var(--figma-primary);
   opacity: 0;
-  animation: stop-ring 2400ms cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  animation: stop-ring cubic-bezier(0.2, 0.6, 0.3, 1) infinite; /* 週期由 motion.ts 的 PULSE 給 */
 }
 @keyframes stop-ring {
   0% {
@@ -303,7 +233,7 @@
 /* ── 行駛中綠線上的光澤：圖案每 20px 重複，剛好平移一格後循環，看起來一直往前滑 ── */
 .rail-flow {
   background: repeating-linear-gradient(180deg, transparent 0 10px, #ffffff73 10px 14px, transparent 14px 20px);
-  animation: rail-flow 800ms linear infinite;
+  animation: rail-flow linear infinite; /* 週期由 motion.ts 的 FLOW 給 */
 }
 @keyframes rail-flow {
   from {

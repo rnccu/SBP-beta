@@ -9,16 +9,17 @@
 // 即時資料沒有車號：前後兩次資料用「同路線、同方向、往前最近」配成同一台車（matchSpots）。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { ARRIVE, DEPART, FADE, FLOW, MAX_TRAVEL, PULSE, clamp01, ease, onFrame, prefersReducedMotion, syncDelay } from "./motion";
+import { ARRIVE, DEPART, FADE, FLOW, MAX_TRAVEL, PULSE, clamp01, ease, onFrame, loopTiming, prefersReducedMotion } from "./motion";
+import type { BusSpot, Spot } from "./realtime";
 
 // ── 停靠中綠點：純 CSS，以圓心對稱；脈動是一圈細環，全站同一拍 ──
-export const GLOW = 16; // 綠點直徑，蓋滿 14px 的站點
+const GLOW = 16; // 綠點直徑，蓋滿 14px 的站點
 
 export function StopGlow({ className }: { className?: string }) {
-  const [delay] = useState(() => syncDelay(PULSE));
+  const [timing] = useState(() => loopTiming(PULSE));
   return (
     <span className={cn("relative block", className)} style={{ width: GLOW, height: GLOW }}>
-      <span className="stop-ring absolute inset-0 rounded-full" style={{ animationDelay: delay }} />
+      <span className="stop-ring absolute inset-0 rounded-full" style={timing} />
       <span className="stop-core absolute inset-0 rounded-full" />
     </span>
   );
@@ -26,13 +27,11 @@ export function StopGlow({ className }: { className?: string }) {
 
 // ── 配對 ──
 
-/** 一個位置上的車：停在第 at 站，或剛離開第 at 站；同位置多台合併計數 */
-export type Spot = { at: number; onStop: boolean; count: number };
 /** moved：這次資料相對上次往前走了（要畫剛走過的綠色路段） */
 export type Tracked = Spot & { id: number; entering?: boolean; leaving?: boolean; moved?: boolean };
 
 /** 沿路線的進度：停在第 i 站 = 2i，離開第 i 站 = 2i+1 */
-const progress = (s: Spot) => s.at * 2 + (s.onStop ? 0 : 1);
+export const progressOf = (s: BusSpot) => s.at * 2 + (s.onStop ? 0 : 1);
 /** 兩次資料之間最多前進兩站，超過就當成不同的車 */
 const MAX_STEP = 4;
 
@@ -40,14 +39,14 @@ export function matchSpots(prev: Tracked[], next: Spot[], newId: () => number): 
   const pool = prev.filter((p) => !p.leaving);
   const cur: Tracked[] = [];
   // 從最前面的車開始配，每台配「在它後面、最靠近它」的舊位置
-  for (const s of [...next].sort((a, b) => progress(b) - progress(a))) {
+  for (const s of [...next].sort((a, b) => progressOf(b) - progressOf(a))) {
     let best = -1;
     pool.forEach((p, k) => {
-      const d = progress(s) - progress(p);
-      if (d >= 0 && d <= MAX_STEP && (best < 0 || progress(p) > progress(pool[best]))) best = k;
+      const d = progressOf(s) - progressOf(p);
+      if (d >= 0 && d <= MAX_STEP && (best < 0 || progressOf(p) > progressOf(pool[best]))) best = k;
     });
     if (best >= 0) {
-      cur.push({ ...s, id: pool[best].id, moved: progress(s) > progress(pool[best]) });
+      cur.push({ ...s, id: pool[best].id, moved: progressOf(s) > progressOf(pool[best]) });
       pool.splice(best, 1);
     } else cur.push({ ...s, id: newId(), entering: true });
   }
@@ -84,10 +83,7 @@ export function useTracked(spots: Spot[]): Tracked[] {
 
 // ── 車 ──
 
-/** 停靠 = 2i，行駛中 = 2i+1 */
-export const progressOf = (s: { at: number; onStop: boolean }) => s.at * 2 + (s.onStop ? 0 : 1);
-
-export type Geometry = { tail: number; head: number; scale: number; flow: number };
+type Geometry = { tail: number; head: number; scale: number; flow: number };
 
 /**
  * 進度 q → 畫面。ys：各站中心的 y；half：行駛中綠線停的位置（離出發站多遠）。
@@ -153,7 +149,7 @@ export function RailCar({ ys, half, q, count, present, entering }: CarProps) {
   const cur = useRef({ q, a: entering ? 0 : 1 });
   const geo = useRef({ ys, half });
   geo.current = { ys, half };
-  const [delay] = useState(() => syncDelay(FLOW));
+  const [timing] = useState(() => loopTiming(FLOW));
 
   const paint = () => {
     const { q: cq, a } = cur.current;
@@ -203,7 +199,7 @@ export function RailCar({ ys, half, q, count, present, entering }: CarProps) {
   return (
     <>
       <span ref={line} className="absolute left-1/2 top-0 z-[1] w-1 overflow-hidden rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" style={{ height: 0 }}>
-        <span ref={sheen} className="rail-flow absolute inset-x-0 -top-5 bottom-0" style={{ animationDelay: delay }} />
+        <span ref={sheen} className="rail-flow absolute inset-x-0 -top-5 bottom-0" style={timing} />
       </span>
       <span ref={dot} className="absolute left-1/2 top-0 z-[2] block">
         <StopGlow />
@@ -217,7 +213,7 @@ export function RailCar({ ys, half, q, count, present, entering }: CarProps) {
   );
 }
 
-export function Count({ n }: { n: number }) {
+function Count({ n }: { n: number }) {
   return (
     <span className="absolute -top-4 left-1 z-[4] grid min-w-4 place-items-center rounded-full bg-text-primary px-1 text-[10px] font-bold leading-4 text-white tnum">
       {n}

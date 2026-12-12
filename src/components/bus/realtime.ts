@@ -1,8 +1,7 @@
 // 校園公車畫面用的小型 selector：把 data.ts／logic.ts／live.ts 的結果整理成元件要的形狀。
 // 不改變那三個檔的行為，只在這裡組合。
-import type { Route } from "@/data";
+import type { Dir, Route } from "@/data";
 
-export type Dir = "up" | "down";
 export type Mark = "stop" | "arriving" | "soon";
 export const MARK_TEXT: Record<Mark, string> = { stop: "停靠中", arriving: "進站中", soon: "將進站" };
 const RANK: Record<Mark, number> = { soon: 1, arriving: 2, stop: 3 };
@@ -18,6 +17,8 @@ export const dirLabel = (r: Route, dir: Dir) => `往${dir === "up" ? r.turn : r.
 
 /** 一台車在某方向停靠站列表上的位置：停在第 i 站，或行駛在第 i 站與第 i+1 站之間（由 vehicles.ts 算出） */
 export type BusSpot = { at: number; onStop: boolean };
+/** 同一位置的車合併後的標示 */
+export type Spot = BusSpot & { count: number };
 
 /**
  * 每一站的即時標示，規則與原本的頁面相同：
@@ -43,8 +44,8 @@ export function marksOf(count: number, spots: BusSpot[]): (Mark | undefined)[] {
 }
 
 /** 同一位置的車合併成一個標示，帶車數 */
-export function groupSpots(spots: BusSpot[]) {
-  const map = new Map<string, BusSpot & { count: number }>();
+export function groupSpots(spots: BusSpot[]): Spot[] {
+  const map = new Map<string, Spot>();
   for (const s of spots) {
     const k = `${s.at}-${s.onStop}`;
     const g = map.get(k);
