@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BUS_DATA, HOLIDAYS_UNTIL, INFO, type Dir, type Route } from "@/data";
 import { GRACE_MINS, LIVE_LEAD, LIVE_TAIL, QUEUE_SWITCH, fmt, isPast, liveWindow, serviceHours, taipeiClock, toMins } from "@/logic";
-import { BASE, GPS_MAX_AGE, KEEP_ON_ERROR, MOVING_MAX_AGE, POLL_MS, STOP, fetchRaw, mergeGps, type BusData, type LoadStat } from "@/live";
-import { hasBus } from "@/components/bus/vehicles";
+import { BASE, GPS_MAX_AGE, FETCH_TIMEOUT, KEEP_ON_ERROR, MOVING_MAX_AGE, POLL_MS, STOP, fetchRaw, mergeGps, type BusData, type LoadStat } from "@/live";
+import { busyDirs } from "@/components/bus/vehicles";
 import { MARK_TEXT, stopsOf } from "@/components/bus/realtime";
 import { DOWN_STOPS, MARK_METERS, NEAR_METERS, STOP_COORDS, dirForStop, getGeoPref, locateOnce, meters, nearestStop } from "@/geo";
 import { DIRS, mockSnapshot, placeOf, routeStatus, screenOf, snapshot, today, traceAll, type Snapshot, type Trace } from "./pipeline";
@@ -59,7 +59,7 @@ function useClock() {
   return t;
 }
 
-/** 輪詢：節奏與 live.ts useLive 相同（10 秒、從請求開始算、同時一個請求、背景不抓、回前景立刻抓），但可暫停與手動抓 */
+/** 輪詢：週期與 live.ts pollLive 相同（從請求開始算、同時一個請求、背景不抓），但可暫停與手動抓 */
 function usePoller(computedRef: React.MutableRefObject<ReturnType<typeof today>>) {
   const [hist, setHist] = useState<Snapshot[]>([]);
   const [paused, setPaused] = useState(false);
@@ -91,7 +91,7 @@ function usePoller(computedRef: React.MutableRefObject<ReturnType<typeof today>>
     } else {
       const stats: LoadStat[] = [];
       try {
-        const { gps: fresh, events } = await fetchRaw(stats);
+        const { gps: fresh, events } = await fetchRaw(AbortSignal.timeout(FETCH_TIMEOUT), stats);
         const now = Date.now();
         const merged = mergeGps(memory.current, fresh);
         const traces = traceAll(merged, new Set(fresh.map((g) => g.BusID)), events, now);
@@ -295,9 +295,9 @@ function Model({ snap, routes }: { snap: Snapshot; routes: Route[] }) {
           })}
         </tbody>
       </table>
-      <h3>各路線結果與前後兩筆資料配對（BusMarker matchSpots：同路線同方向，往前 0～2 站內最近的舊位置）</h3>
+      <h3>各路線結果與前後兩筆資料配對（track.ts trackCars：用車號認同一台車）</h3>
       <table>
-        <thead><tr><th>路線</th><th>台數</th><th>預設方向</th><th>方向</th><th>位置（合併同位置的車）</th><th>配對</th></tr></thead>
+        <thead><tr><th>路線</th><th>台數</th><th>預設方向</th><th>方向</th><th>位置（行駛中：GPS 走到兩站之間的幾成）</th><th>配對</th></tr></thead>
         <tbody>
           {routes.flatMap((r) =>
             DIRS.map((d) => {
@@ -307,9 +307,9 @@ function Model({ snap, routes }: { snap: Snapshot; routes: Route[] }) {
               return (
                 <tr key={r.no + d}>
                   <td>{r.no} 路</td><td>{d === "up" ? v.count : ""}</td><td>{d === "up" ? DIR_ZH[v.dir] : ""}</td><td>{DIR_ZH[d]}</td>
-                  <td>{v.spots[d].map((s) => `${list[s.at]}${s.onStop ? "停" : "→"}`).join("、") || "—"}</td>
+                  <td>{v.spots[d].map((s) => `${list[s.at]}${s.onStop ? "停" : `→${s.f === undefined ? "（沒有座標）" : ` ${Math.round(s.f * 100)}%`}`}`).join("、") || "—"}</td>
                   <td>
-                    {[...m.cur.map((c) => `#${c.id} ${list[c.at]}${c.onStop ? "停" : "→"}${c.entering ? "（新出現）" : c.moved ? "（前進）" : "（不動）"}`), ...m.gone.map((g) => `#${g.id} ${list[g.at]}（消失，淡出）`)].join("；") || "—"}
+                    {[...m.cur.map((c) => `${c.id}#${c.key} ${list[c.at]}${c.onStop ? "停" : "→"}${c.enter ? (c.enter === "start" ? "（從起站開進來）" : "（原地出現）") : ""}`), ...m.gone.map((g) => `${g.id}#${g.key} ${list[g.at]}${g.exit === "end" ? "（從終點開出去）" : "（訊號中斷，原地淡出）"}`)].join("；") || "—"}
                   </td>
                 </tr>
               );
@@ -326,7 +326,7 @@ function Screen({ snap, routes }: { snap: Snapshot; routes: Route[] }) {
   return (
     <Section title="5. 畫面標示結果" hint="和首頁路線圖、路線頁同一組函式（marksOf、groupSpots、mergedStops）">
       <div className="kv mono">
-        <span>首頁方向切換器小綠點</span><span>去程 {hasBus(snap.vehicles, "up") ? "●有車" : "○"}　返程 {hasBus(snap.vehicles, "down") ? "●有車" : "○"}（選中的那一邊不顯示）</span>
+        <span>首頁方向切換器小綠點</span><span>去程 {busyDirs(Object.values(snap.vehicles)).up ? "●有車" : "○"}　返程 {busyDirs(Object.values(snap.vehicles)).down ? "●有車" : "○"}（選中的那一邊不顯示）</span>
         <span>首頁路線摘要</span><span>{routes.map((r) => `${r.no} 路 ${snap.vehicles[r.no].count} 台行駛中`).join("、")}</span>
       </div>
       {DIRS.map((d) => {
@@ -359,7 +359,7 @@ function Screen({ snap, routes }: { snap: Snapshot; routes: Route[] }) {
                 ))}
               </tbody>
             </table>
-            <p className="mono mute">路線頁方向切換器小綠點（另一個方向）：{routes.map((r) => `${r.no} 路 ${snap.vehicles[r.no].spots[d === "up" ? "down" : "up"].length ? "●" : "○"}`).join("　")}</p>
+            <p className="mono mute">路線頁方向切換器小綠點（另一個方向）：{routes.map((r) => `${r.no} 路 ${busyDirs([snap.vehicles[r.no]])[d === "up" ? "down" : "up"] ? "●" : "○"}`).join("　")}</p>
           </div>
         );
       })}

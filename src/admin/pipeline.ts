@@ -6,7 +6,7 @@ import { STOP, ageAt, judge, mockLive, type BusData, type BusEvent, type LiveBus
 import { buildVehicles, loopPos, parkedBuses, withParked, type Vehicles } from "@/components/bus/vehicles";
 import { groupSpots, marksOf, mergedStops, stopsOf, type Mark } from "@/components/bus/realtime";
 import { routeStatus } from "@/components/bus/model";
-import { matchSpots, type Tracked } from "@/components/bus/BusMarker";
+import { trackCars, type Car } from "@/components/bus/track";
 
 /** 一台車在篩選管線裡的紀錄 */
 export type Trace = {
@@ -39,7 +39,7 @@ export type Snapshot = {
   buses: LiveBus[] | null;
   vehicles: Vehicles;
   /** 與上一筆資料的配對結果（路線-方向 → 這次的車＋上次消失的車） */
-  matching: Record<string, { cur: Tracked[]; gone: Tracked[] }>;
+  matching: Record<string, { cur: Car[]; gone: Car[] }>;
 };
 
 export const DIRS: Dir[] = ["up", "down"];
@@ -104,8 +104,8 @@ export function snapshot(o: {
     for (const d of DIRS) {
       const key = `${r.no}-${d}`;
       const before = o.prev?.matching[key]?.cur ?? [];
-      seq = Math.max(seq, ...before.map((b) => b.id));
-      matching[key] = matchSpots(before, groupSpots(vehicles[r.no].spots[d]), () => ++seq);
+      seq = Math.max(seq, ...before.map((b) => b.key));
+      matching[key] = trackCars(before, vehicles[r.no].spots[d], stopsOf(r, d).length - 1, !!o.prev && !o.prev.error && !o.error, () => ++seq);
     }
   return { t: o.t, mock: o.mock, testMins: o.testMins, stats: o.stats, error: o.error, rawGps: o.rawGps, rawEvents: o.rawEvents, traces: o.traces, fetched: o.fetched ?? [], parked, buses, vehicles, matching };
 }

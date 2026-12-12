@@ -1,222 +1,172 @@
-// 路線圖上的車：一台車＝一組持續存在的元素（綠線、綠點、台數），由全站同一個時鐘驅動。
-//   車的位置是進度 q：停在第 i 站 = 2i，在第 i 站與下一站之間 = 2i+1。
-//   畫面完全由 q 決定（railGeometry）：
-//     離站（2i → 2i+1）：綠點縮成線尾的小圓頭，綠線從出發站長到兩站中間
-//     行駛中（2i+1）：綠線停在中間，線上的光澤往前滑（無縫循環）
-//     到站（2i+1 → 2i+2）：線頭接上下一站，線尾帶著小圓頭收進下一站，綠點再長大
-//   倒退就是 q 往回走，同一個函式反向畫出來；資料在動畫中途更新時，從當下的 q 接著走。
-//   出現、消失：整組從 0 長出／收回 0（a：0–1）。
-// 即時資料沒有車號：前後兩次資料用「同路線、同方向、往前最近」配成同一台車（matchSpots）。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// 路線軸上的車。一台車＝一顆從頭到尾同一個元素的綠點，首頁路線圖、路線頁、介紹頁共用。
+//   停靠：綠點在站上，有脈動
+//   離站：同一顆點離開那一站往前走，身後的綠線連回剛離開的站
+//   行駛：點依 GPS 往前滑，線跟著變長
+//   進站：點滑進下一站，線收進車裡，脈動開始
+//   出現與消失的位置見 track.ts（起站開進來、終點開出去、訊號中斷原地淡出）
+// 畫面完全由 head（車）、tail（線尾）、a（在不在）三個值決定，每一格都能從當下接到新目標。
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { cn } from "@/lib/utils";
-import { ARRIVE, DEPART, FADE, FLOW, MAX_TRAVEL, PULSE, clamp01, ease, onFrame, loopTiming, prefersReducedMotion } from "./motion";
-import type { BusSpot, Spot } from "./realtime";
+import { DEPART, EXIT_MS, GLIDE, MOVE, PRESENCE, PULSE, TRAIL, atRest, clamp01, frameTime, loopTiming, onFrame, prefersReducedMotion, step, type Spring } from "./motion";
+import type { BusSpot } from "./realtime";
+import { carOrigin, carTarget, progressOf, trackCars, type Car } from "./track";
 
-// ── 停靠中綠點：純 CSS，以圓心對稱；脈動是一圈細環，全站同一拍 ──
 const GLOW = 16; // 綠點直徑，蓋滿 14px 的站點
+const DOCK = 12; // 離站中心多近開始算「停好」（px）
 
-export function StopGlow({ className }: { className?: string }) {
+/** 綠點：純 CSS，以圓心對稱；脈動是一圈細環，全站同一拍 */
+export function StopGlow({ className, ring }: { className?: string; ring?: Ref<HTMLSpanElement> }) {
   const [timing] = useState(() => loopTiming(PULSE));
   return (
     <span className={cn("relative block", className)} style={{ width: GLOW, height: GLOW }}>
-      <span className="stop-ring absolute inset-0 rounded-full" style={timing} />
+      <span ref={ring} className="absolute inset-0">
+        <span className="stop-ring absolute inset-0 rounded-full" style={timing} />
+      </span>
       <span className="stop-core absolute inset-0 rounded-full" />
     </span>
   );
 }
 
-// ── 配對 ──
-
-/** moved：這次資料相對上次往前走了（要畫剛走過的綠色路段） */
-export type Tracked = Spot & { id: number; entering?: boolean; leaving?: boolean; moved?: boolean };
-
-/** 沿路線的進度：停在第 i 站 = 2i，離開第 i 站 = 2i+1 */
-export const progressOf = (s: BusSpot) => s.at * 2 + (s.onStop ? 0 : 1);
-/** 兩次資料之間最多前進兩站，超過就當成不同的車 */
-const MAX_STEP = 4;
-
-export function matchSpots(prev: Tracked[], next: Spot[], newId: () => number): { cur: Tracked[]; gone: Tracked[] } {
-  const pool = prev.filter((p) => !p.leaving);
-  const cur: Tracked[] = [];
-  // 從最前面的車開始配，每台配「在它後面、最靠近它」的舊位置
-  for (const s of [...next].sort((a, b) => progressOf(b) - progressOf(a))) {
-    let best = -1;
-    pool.forEach((p, k) => {
-      const d = progressOf(s) - progressOf(p);
-      if (d >= 0 && d <= MAX_STEP && (best < 0 || progressOf(p) > progressOf(pool[best]))) best = k;
-    });
-    if (best >= 0) {
-      cur.push({ ...s, id: pool[best].id, moved: progressOf(s) > progressOf(pool[best]) });
-      pool.splice(best, 1);
-    } else cur.push({ ...s, id: newId(), entering: true });
-  }
-  return { cur, gone: pool };
-}
-
-/** 依每次的資料回傳帶固定 id 的車；配不到的舊車留一下做淡出 */
-export function useTracked(spots: Spot[]): Tracked[] {
+/** 依每次的資料回傳帶固定 key 的車；離開的車多留一下把離場演完 */
+function useCars(spots: BusSpot[], last: number, known: boolean): Car[] {
   const seq = useRef(0);
-  const prev = useRef<Tracked[]>([]);
-  const sig = spots.map((s) => `${s.at}${s.onStop ? "s" : "m"}${s.count}`).sort().join(",");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const res = useMemo(() => matchSpots(prev.current, spots, () => ++seq.current), [sig]);
-  const [leaving, setLeaving] = useState<Tracked[]>([]);
-  // 每台離場的車各自計時移除；新資料進來不會取消還沒到期的移除（之前會，車就卡在淡出後的狀態）
+  const prev = useRef<{ cars: Car[]; known: boolean } | null>(null);
+  const sig = spots.map((s) => `${s.id}:${s.at}${s.onStop ? "s" : "m"}${s.f ?? ""}`).join(",");
+  const res = useMemo(() => {
+    const p = prev.current;
+    const r = trackCars(p?.cars ?? [], spots, last, !!p?.known && known, () => ++seq.current);
+    // 畫面剛打開時車本來就在那裡，不演出現
+    return p ? r : { ...r, cur: r.cur.map((c) => ({ ...c, enter: undefined })) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, last, known]);
+  const [leaving, setLeaving] = useState<Car[]>([]);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   useLayoutEffect(() => {
-    prev.current = res.cur;
+    prev.current = { cars: res.cur, known };
     if (!res.gone.length) return;
-    const ids = new Set(res.gone.map((g) => g.id));
-    setLeaving((l) => [...l, ...res.gone.map((g) => ({ ...g, entering: false, leaving: true }))]);
+    const keys = new Set(res.gone.map((g) => g.key));
+    setLeaving((l) => [...l, ...res.gone]);
     const t = setTimeout(() => {
       timers.current.delete(t);
-      setLeaving((l) => l.filter((g) => !ids.has(g.id)));
-    }, FADE);
+      setLeaving((l) => l.filter((g) => !keys.has(g.key)));
+    }, EXIT_MS);
     timers.current.add(t);
-  }, [res]);
+  }, [res, known]);
   useEffect(() => {
     const all = timers.current;
     return () => all.forEach(clearTimeout);
   }, []);
-  return [...res.cur.map((c) => (prev.current.some((p) => p.id === c.id) ? { ...c, entering: false } : c)), ...leaving];
+  const now = new Set(res.cur.map((c) => c.key));
+  return [...res.cur, ...leaving.filter((c) => !now.has(c.key))];
 }
 
-// ── 車 ──
+type CarsProps = {
+  spots: BusSpot[];
+  /** 各站中心的 y */
+  ys: number[];
+  /** 行駛中的車和站至少隔多遠 */
+  gap: number;
+  /** 有沒有即時資料（沒有時車的消失不能說是開走） */
+  known: boolean;
+  /** 停靠時掛在車旁的標籤（路線頁的公車圖示），n 是同一站的台數；不給就用右上角的數字 */
+  tag?: (n: number) => ReactNode;
+};
 
-type Geometry = { tail: number; head: number; scale: number; flow: number };
-
-/**
- * 進度 q → 畫面。ys：各站中心的 y；half：行駛中綠線停的位置（離出發站多遠）。
- * flow：線上光澤的透明度，只在停在「行駛中」附近時出現，進出都是連續的。
- */
-export function railGeometry(q: number, ys: number[], half: number): Geometry {
-  const last = ys.length - 1;
-  const i = Math.min(Math.max(Math.floor(q / 2), 0), last);
-  const u = Math.min(Math.max(q - 2 * i, 0), i < last ? 2 : 0);
-  const yi = ys[i];
-  const flow = clamp01(1 - Math.abs(u - 1) / 0.25);
-  if (u <= 1) {
-    const e = ease(u);
-    return { tail: yi, head: yi + half * e, scale: 1 - 0.45 * e, flow };
-  }
-  const t = u - 1;
-  const yn = ys[i + 1];
-  const h = ease(clamp01(t / 0.55));
-  const tl = ease(clamp01((t - 0.3) / 0.7));
-  return {
-    tail: yi + (yn - yi) * tl,
-    head: yi + half + (yn - yi - half) * h,
-    scale: 0.55 + 0.45 * ease(clamp01((t - 0.75) / 0.25)),
-    flow,
-  };
+/** 一條路線軸上所有的車 */
+export function Cars({ spots, ys, gap, known, tag }: CarsProps) {
+  const cars = useCars(spots, ys.length - 1, known);
+  const seen = new Set<number>();
+  return cars.map((c) => {
+    // 同一位置有好幾台時，只由其中一台標數量
+    const p = progressOf(c);
+    const n = c.exit || seen.has(p) ? 0 : cars.filter((o) => !o.exit && progressOf(o) === p).length;
+    if (!c.exit) seen.add(p);
+    return <RailCar key={c.key} car={c} ys={ys} gap={gap} badge={n > 1 && !(tag && c.onStop) ? n : 0} tag={n > 0 && c.onStop ? tag?.(n) : null} />;
+  });
 }
 
-/** q0 → q1 要花多久：離站段每單位 DEPART、到站段每單位 ARRIVE，總長超過 MAX_TRAVEL 就等比例加快 */
-export function plan(q0: number, q1: number) {
-  const dir = Math.sign(q1 - q0);
-  const pieces: { a: number; b: number; ms: number }[] = [];
-  let q = q0;
-  while (dir && (q1 - q) * dir > 1e-6) {
-    const edge = dir > 0 ? Math.floor(q) + 1 : Math.ceil(q) - 1;
-    const b = dir > 0 ? Math.min(edge, q1) : Math.max(edge, q1);
-    // 這一小段屬於哪個單位：floor(min(q,b)) 是偶數 → 離站段
-    const unit = Math.floor(Math.min(q, b) + 1e-9) % 2 === 0 ? DEPART : ARRIVE;
-    pieces.push({ a: q, b, ms: Math.abs(b - q) * unit });
-    q = b;
-  }
-  const total = pieces.reduce((s, p) => s + p.ms, 0);
-  const k = total > MAX_TRAVEL ? MAX_TRAVEL / total : 1;
-  pieces.forEach((p) => (p.ms *= k));
-  return { pieces, total: total * k };
-}
-/** 沒有任何路段（原地不動，例如車剛出現、只是淡入淡出）時停在 rest；之前這裡回傳 0，車一出現就被畫到第一站 */
-export function qAt(pieces: { a: number; b: number; ms: number }[], t: number, rest: number) {
-  for (const p of pieces) {
-    if (t <= p.ms) return p.a + (p.b - p.a) * (p.ms ? t / p.ms : 1);
-    t -= p.ms;
-  }
-  return pieces.length ? pieces[pieces.length - 1].b : rest;
-}
-
-type CarProps = { ys: number[]; half: number; q: number; count: number; present: boolean; entering?: boolean };
-
-/** 一台車：綠線＋綠點＋台數。React 只在資料改變時更新目標，每一格由時鐘直接寫 style */
-export function RailCar({ ys, half, q, count, present, entering }: CarProps) {
+/** React 只在資料改變時換目標，每一格由時鐘直接寫 style */
+function RailCar({ car, ys, gap, badge, tag }: { car: Car; ys: number[]; gap: number; badge: number; tag: ReactNode }) {
   const line = useRef<HTMLSpanElement>(null);
-  const sheen = useRef<HTMLSpanElement>(null);
   const dot = useRef<HTMLSpanElement>(null);
-  const badge = useRef<HTMLSpanElement>(null);
-  const cur = useRef({ q, a: entering ? 0 : 1 });
-  const geo = useRef({ ys, half });
-  geo.current = { ys, half };
-  const [timing] = useState(() => loopTiming(FLOW));
+  const ring = useRef<HTMLSpanElement>(null);
+  const tagEl = useRef<HTMLSpanElement>(null);
+  const badgeEl = useRef<HTMLSpanElement>(null);
+  const origin = carOrigin(car, ys, gap);
+  // 目前畫面的值（位置＋速度）；只在第一次用 origin
+  const cur = useRef<{ head: Spring; tail: Spring; a: Spring; leg: string }>({ head: { x: origin.head, v: 0 }, tail: { x: origin.tail, v: 0 }, a: { x: origin.a, v: 0 }, leg: "" });
+  // 標籤收回去時內容還在，不會先變空白
+  const lastTag = useRef<ReactNode>(null);
+  if (tag) lastTag.current = tag;
 
   const paint = () => {
-    const { q: cq, a } = cur.current;
-    const g = railGeometry(cq, geo.current.ys, geo.current.half);
-    const len = Math.max(0, (g.head - g.tail) * a);
+    const a = clamp01(cur.current.a.x);
+    const head = cur.current.head.x;
+    const tail = Math.min(cur.current.tail.x, head);
+    const dock = clamp01(1 - Math.min(...ys.map((y) => Math.abs(head - y))) / DOCK);
     if (line.current) {
-      line.current.style.transform = `translate(-50%, ${g.tail}px)`;
-      line.current.style.height = `${len}px`;
-      line.current.style.opacity = len < 0.5 ? "0" : "1";
+      line.current.style.transform = `translate(-50%, ${tail}px)`;
+      line.current.style.height = `${head - tail}px`;
+      line.current.style.opacity = head - tail < 0.5 ? "0" : String(a);
     }
-    if (sheen.current) sheen.current.style.opacity = String(g.flow);
-    if (dot.current) dot.current.style.transform = `translate(-50%, -50%) translateY(${g.tail}px) scale(${g.scale * a})`;
-    // 台數不跟著縮放（縮小時字會看不清楚），只跟著位置走、跟著出現消失淡入淡出
-    if (badge.current) {
-      badge.current.style.transform = `translateY(${g.tail}px)`;
-      badge.current.style.opacity = String(a);
+    if (dot.current) dot.current.style.transform = `translate(-50%, -50%) translateY(${head}px) scale(${(0.85 + 0.15 * dock) * a})`;
+    if (ring.current) ring.current.style.opacity = String(dock);
+    // 標籤從車身伸出來、收回車身；台數只淡入淡出（縮小時字會看不清楚）
+    if (tagEl.current) {
+      tagEl.current.style.transform = `translate(7px, ${head}px) translateY(-50%) scale(${dock * a})`;
+      tagEl.current.style.opacity = String(dock * a);
+    }
+    if (badgeEl.current) {
+      badgeEl.current.style.transform = `translateY(${head}px)`;
+      badgeEl.current.style.opacity = String(a);
     }
   };
 
+  const to = carTarget(car, ys, gap);
+  const leg = `${car.at}${car.onStop}${car.exit ?? ""}`;
   useLayoutEffect(() => {
-    const a1 = present ? 1 : 0;
-    const from = { ...cur.current };
-    if (prefersReducedMotion()) {
-      cur.current = { q, a: a1 };
+    // 同一段路上的新 GPS 慢慢滑；離站、進站、離場馬上動
+    const speed = cur.current.leg === leg && !car.onStop ? GLIDE : MOVE;
+    cur.current.leg = leg;
+    const land = () => {
+      cur.current = { head: { x: to.head, v: 0 }, tail: { x: to.tail, v: 0 }, a: { x: to.a, v: 0 }, leg };
       paint();
-      return;
-    }
-    const { pieces, total } = plan(from.q, q);
-    const aMs = from.a === a1 ? 0 : FADE;
-    const t0 = performance.now();
+      return false;
+    };
+    if (prefersReducedMotion()) return void land();
     paint();
+    let last = performance.now();
     return onFrame((now) => {
-      const t = now - t0;
-      cur.current = {
-        q: qAt(pieces, t, q),
-        a: aMs ? from.a + (a1 - from.a) * ease(clamp01(t / aMs)) : a1,
-      };
+      const dt = frameTime(now - last);
+      last = Math.max(last, now);
+      const c = cur.current;
+      const n = { head: step(c.head, to.head, speed, dt), tail: step(c.tail, to.tail, TRAIL, dt), a: step(c.a, to.a, car.exit === "end" ? DEPART : PRESENCE, dt), leg };
+      cur.current = n;
+      if (atRest(n.head, to.head, 0.1) && atRest(n.tail, to.tail, 0.1) && atRest(n.a, to.a, 0.005)) return land();
       paint();
-      return t < Math.max(total, aMs);
+      return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, present]);
-  // 站點位置改變（例如寬度改變）時重畫一次
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(paint, [ys.join(","), half]);
+  }, [to.head, to.tail, to.a, leg]);
+  // 台數、標籤剛掛上來的那一格就要在對的位置
+  useLayoutEffect(paint);
 
   return (
     <>
-      <span ref={line} className="absolute left-1/2 top-0 z-[1] w-1 overflow-hidden rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" style={{ height: 0 }}>
-        <span ref={sheen} className="rail-flow absolute inset-x-0 -top-5 bottom-0" style={timing} />
-      </span>
+      <span ref={line} className="car-trail absolute left-1/2 top-0 z-[1] w-1 rounded-full" style={{ height: 0 }} />
       <span ref={dot} className="absolute left-1/2 top-0 z-[2] block">
-        <StopGlow />
+        <StopGlow ring={ring} />
       </span>
-      {count > 1 && (
-        <span ref={badge} className="absolute left-1/2 top-0 z-[3] block size-0">
-          <Count n={count} />
+      {lastTag.current && (
+        <span ref={tagEl} className="absolute left-1/2 top-0 z-[3] block origin-left">
+          {lastTag.current}
+        </span>
+      )}
+      {badge > 0 && (
+        <span ref={badgeEl} className="absolute left-1/2 top-0 z-[3] block size-0">
+          <span className="absolute -top-4 left-1 z-[4] grid min-w-4 place-items-center rounded-full bg-text-primary px-1 text-[10px] font-bold leading-4 text-white tnum">{badge}</span>
         </span>
       )}
     </>
-  );
-}
-
-function Count({ n }: { n: number }) {
-  return (
-    <span className="absolute -top-4 left-1 z-[4] grid min-w-4 place-items-center rounded-full bg-text-primary px-1 text-[10px] font-bold leading-4 text-white tnum">
-      {n}
-    </span>
   );
 }

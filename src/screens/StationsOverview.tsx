@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LocateFixed } from "lucide-react";
 import { BusNavigationHeader } from "@/components/bus/BusNavigationHeader";
-import { NO_VEHICLES, hasBus, type Vehicles } from "@/components/bus/vehicles";
+import { NO_VEHICLES, busyDirs, type Vehicles } from "@/components/bus/vehicles";
 import { DirectionSegmentedControl } from "@/components/bus/DirectionSegmentedControl";
 import { StationRouteMatrix } from "@/components/bus/StationRouteMatrix";
 import { BusInfoTag, BusInfoTags } from "@/components/bus/BusInfoTags";
@@ -86,10 +86,8 @@ export function StationsOverview({ computed, isWeekend, now, vehicles, liveStatu
     setDir(d);
   };
 
-  const stations = mergedStops(
-    computed.map(({ r }) => r),
-    dir,
-  );
+  const routes = computed.map(({ r }) => r);
+  const stations = { up: mergedStops(routes, "up"), down: mergedStops(routes, "down") };
 
   // 三條路線都列出來；今天不行駛的（假日 1 路）也列，點進去看平日班表
   const day = isWeekend ? "假日" : "平日";
@@ -137,7 +135,7 @@ export function StationsOverview({ computed, isWeekend, now, vehicles, liveStatu
             { value: "down", label: "返程・下山" },
           ]}
           // 另一個方向有車時在它的標籤旁亮小綠點
-          busy={{ up: hasBus(vehicles, "up"), down: hasBus(vehicles, "down") }}
+          busy={busyDirs(Object.values(vehicles))}
           marker={
             autoStop ? (
               <>

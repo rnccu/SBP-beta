@@ -4,7 +4,6 @@ import dataSrc from "@/data.ts?raw";
 import liveSrc from "@/live.ts?raw";
 import geoSrc from "@/geo.ts?raw";
 import motionSrc from "@/components/bus/motion.ts?raw";
-import markerSrc from "@/components/bus/BusMarker.tsx?raw";
 import vehiclesSrc from "@/components/bus/vehicles.ts?raw";
 import logicSrc from "@/logic.ts?raw";
 
@@ -13,7 +12,6 @@ const SRC: Record<string, string> = {
   "src/live.ts": liveSrc,
   "src/geo.ts": geoSrc,
   "src/components/bus/motion.ts": motionSrc,
-  "src/components/bus/BusMarker.tsx": markerSrc,
   "src/components/bus/vehicles.ts": vehiclesSrc,
   "src/logic.ts": logicSrc,
 };
@@ -35,14 +33,13 @@ const CONSTS: [file: string, find: string, label: string][] = [
   ["src/logic.ts", "QUEUE_SWITCH =", "平日 3 路排隊側切換"],
   ["src/geo.ts", "MARK_METERS =", "標「離你最近的站」距離上限"],
   ["src/geo.ts", "NEAR_METERS =", "自動選方向距離上限"],
-  ["src/components/bus/BusMarker.tsx", "MAX_STEP =", "兩筆資料之間最多前進幾格（停/離各算一格）才算同一台車"],
-  ["src/components/bus/motion.ts", "DEPART =", "離站動畫"],
-  ["src/components/bus/motion.ts", "ARRIVE =", "進站動畫"],
-  ["src/components/bus/motion.ts", "MAX_TRAVEL =", "一次移動動畫上限"],
-  ["src/components/bus/motion.ts", "MOVE =", "其他位置動畫"],
+  ["src/components/bus/motion.ts", "MOVE =", "離站、進站的快慢（彈簧）"],
+  ["src/components/bus/motion.ts", "TRAIL =", "車身後的線收進車裡的快慢"],
+  ["src/components/bus/motion.ts", "GLIDE =", "兩站之間依 GPS 前進的快慢"],
+  ["src/components/bus/motion.ts", "MARK_DELAY =", "各站標示換狀態的先後"],
+  ["src/components/bus/motion.ts", "SLIDE =", "換方向滑動"],
   ["src/components/bus/motion.ts", "PULSE =", "停靠光暈週期"],
-  ["src/components/bus/motion.ts", "FLOW =", "行駛中綠線光澤週期"],
-  ["src/components/bus/motion.ts", "FADE =", "車出現／消失淡入淡出"],
+  ["src/components/bus/motion.ts", "FADE =", "狀態換色、換字"],
 ];
 
 export function locateConstants() {

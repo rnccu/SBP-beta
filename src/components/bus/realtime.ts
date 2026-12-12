@@ -15,17 +15,20 @@ export const stopsOf = (r: Route, dir: Dir) => (dir === "up" ? r.stops : r.down)
 /** 方向切換的標籤：往折返站／往行政大樓 */
 export const dirLabel = (r: Route, dir: Dir) => `往${dir === "up" ? r.turn : r.down[r.down.length - 1]}`;
 
-/** 一台車在某方向停靠站列表上的位置：停在第 i 站，或行駛在第 i 站與第 i+1 站之間（由 vehicles.ts 算出） */
-export type BusSpot = { at: number; onStop: boolean };
+/**
+ * 一台車在某方向停靠站列表上的位置：停在第 at 站，或行駛在第 at 站與下一站之間（由 vehicles.ts 算出）。
+ * f：行駛中走了兩站之間的多少（0～1，依 GPS）；沒有座標時不給。
+ */
+export type BusSpot = { id: string; at: number; onStop: boolean; f?: number; presumed?: true };
 /** 同一位置的車合併後的標示 */
-export type Spot = BusSpot & { count: number };
+export type Spot = Pick<BusSpot, "at" | "onStop"> & { count: number };
 
 /**
  * 每一站的即時標示，規則與原本的頁面相同：
  * 車停在 A → A「停靠中」，後兩站「將進站」；車離開 A 往 B → B「進站中」，C「將進站」。
  * 同一站有多種標示時，停靠中 > 進站中 > 將進站。
  */
-export function marksOf(count: number, spots: BusSpot[]): (Mark | undefined)[] {
+export function marksOf(count: number, spots: Pick<BusSpot, "at" | "onStop">[]): (Mark | undefined)[] {
   const marks: (Mark | undefined)[] = [];
   const put = (i: number, m: Mark) => {
     if (i < count && (!marks[i] || RANK[m] > RANK[marks[i]!])) marks[i] = m;
@@ -44,13 +47,13 @@ export function marksOf(count: number, spots: BusSpot[]): (Mark | undefined)[] {
 }
 
 /** 同一位置的車合併成一個標示，帶車數 */
-export function groupSpots(spots: BusSpot[]): Spot[] {
+export function groupSpots(spots: Pick<BusSpot, "at" | "onStop">[]): Spot[] {
   const map = new Map<string, Spot>();
   for (const s of spots) {
     const k = `${s.at}-${s.onStop}`;
     const g = map.get(k);
     if (g) g.count++;
-    else map.set(k, { ...s, count: 1 });
+    else map.set(k, { at: s.at, onStop: s.onStop, count: 1 });
   }
   return [...map.values()];
 }

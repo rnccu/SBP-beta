@@ -205,7 +205,7 @@
   }
 }
 
-/* ── 停靠中綠點（綠 1）：圓心對稱的光暈＋凸起高光；脈動是一圈細環，全站同一拍（animation-delay 由 syncDelay 對齊） ── */
+/* ── 停靠中綠點（綠 1）：圓心對稱的光暈＋凸起高光；脈動是一圈細環，全站同一拍（animation-delay 由 motion.ts 的 loopTiming 對齊） ── */
 .stop-core {
   background: var(--figma-primary);
   box-shadow:
@@ -230,29 +230,28 @@
     opacity: 0;
   }
 }
-/* ── 行駛中綠線上的光澤：圖案每 20px 重複，剛好平移一格後循環，看起來一直往前滑 ── */
-.rail-flow {
-  background: repeating-linear-gradient(180deg, transparent 0 10px, #ffffff73 10px 14px, transparent 14px 20px);
-  animation: rail-flow linear infinite; /* 週期由 motion.ts 的 FLOW 給 */
+/* ── 行駛中車身後的線：起點（剛離開的站）淡、車身端實，看得出從哪來、往哪去 ── */
+.car-trail {
+  background: linear-gradient(to bottom, #59cc9540, var(--figma-primary) 75%);
 }
-@keyframes rail-flow {
+/* ── 膠囊換字：時間由 motion.ts 的 FADE 給 ── */
+.swap-in {
+  animation: swap ease-out backwards;
+}
+.swap-out {
+  animation: swap ease-out reverse forwards;
+}
+@keyframes swap {
   from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(20px);
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .stop-ring,
-  .rail-flow {
+  .swap-in {
     animation: none;
   }
-}
-
-/* 換方向時路線圖淡入 */
-@keyframes dir-in {
-  from {
-    opacity: 0;
+  .swap-out {
+    display: none;
   }
 }
