@@ -73,11 +73,17 @@ export type Vehicles = Record<string, RouteVehicles>;
 /** 發車前幾分鐘內，預設車已經在起站等 */
 export const PARK_MINS = 3;
 
-/** 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加 */
+/**
+ * 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加。
+ * 發車的那一分鐘裡，如果已經有車剛從行政大樓開出去，那就是這一班，也不再加（不然會憑空多一台停著的車）。
+ */
 export function parkedBuses(computed: { r: Route; c: Computed }[], fetched: LiveBus[] | null): LiveBus[] {
   return computed
     .filter(({ r, c }) => !r.isDemand && !c.isClosed && c.diff >= 0 && c.diff <= PARK_MINS)
-    .filter(({ r }) => !fetched?.some((b) => b.no === r.no && b.dir === "up" && b.onStop && b.stop === r.stops[0]))
+    .filter(({ r, c }) => !fetched?.some((b) => {
+      const at = b.no === r.no && b.dir === "up" ? r.stops.indexOf(b.stop) : -1;
+      return (at === 0 && b.onStop) || (c.diff === 0 && (at === 0 || at === 1));
+    }))
     .map(({ r }) => ({ id: `parked-${r.no}`, no: r.no, dir: "up", stop: r.stops[0], onStop: true, presumed: true }));
 }
 

@@ -4,12 +4,13 @@
 
 - 網站：https://rnccu.github.io/SBP-beta/
 - 開發用檢視頁：https://rnccu.github.io/SBP-beta/admin.html
+- 環線版測試頁：https://rnccu.github.io/SBP-beta/loop.html
 
 政大學生會 NCCUSA 製作，Design by Open NCCU。
 
 ## 技術
 
-React 19、Tailwind CSS v4、Vite。`npm run build` 把每個頁面各輸出成單一檔案（`dist/index.html`、`dist/admin.html`），字型從 jsDelivr 載入。沒有後端，即時位置由瀏覽器直接讀公開資料。
+React 19、Tailwind CSS v4、Vite。`npm run build` 把每個頁面各輸出成單一檔案（`dist/index.html`、`dist/admin.html`、`dist/loop.html`），字型從 jsDelivr 載入。沒有後端，即時位置由瀏覽器直接讀公開資料。
 
 ## 使用
 
@@ -37,6 +38,8 @@ npm run build    # 產生 dist/
 - `?test`：出現測試面板，可調時間與平日／假日，位置改用模擬資料。
 - `?test=10:15`：直接以該時間開啟；加 `&day=weekend` 當作假日。
 - `?onboarding`：強制顯示介紹頁。
+
+環線版測試頁 `loop.html` 的開關在頁面最下面：切換真實／模擬資料、改時間與速度、換版型。也能用網址指定：`loop.html?test=10:17&day=weekend&view=clip#route-2`。
 
 模擬資料是同步產生的，測不到「資料還沒回來」「抓取失敗」這類情況，改這些行為時要用真實資料驗證。
 

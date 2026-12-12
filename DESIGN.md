@@ -65,6 +65,7 @@
 |---|---|---|
 | 校園公車主畫面 | `#`（首頁） | campusBusHome 1:2623 |
 | 路線即時動態 | `#route-1`、`#route-2`、`#route-3`（平日假日同一頁） | busRouteOne／Two／ThreeRealtime 1:2665、1:2683、1:2701 |
+| 環線版測試頁 | `loop.html` | 用既有元件組成；環線本身不在 Figma |
 | 班表與規定 | `#info`（`#ride` 捲到乘車規定） | 由 busRouteInfo 1:1713 組成 |
 
 元件在 `src/components/bus/`，檔名對應 Figma 元件：BusNavigationHeader、BusRouteList（realtimeBusRow）、BusInfoTags、DirectionSegmentedControl、StationListWithProgress（含 busStatusBar、realtimeBusState、busRouteProgressWithState）、BusTypeIndicator、ArrivalStatus、BusRouteInfo、DepartureSchedule。路線軸上的車一律用 `BusMarker.tsx` 的 `Cars`，首頁、路線頁、介紹頁的動畫相同。
@@ -82,6 +83,22 @@ Figma 有、本版不做：我的動線（個人課表卡）、鬧鐘提醒、�
 - 資訊不等動畫：旁白立刻更新，畫面上的文字最多晚 0.24 秒。
 - 隨時能被打斷，從當下接著走，不鎖操作。
 - 時間與曲線只在 `motion.ts` 定義。各事件的動畫見 [docs/bus-position-logic.md](docs/bus-position-logic.md) 第 8 節。
+
+## 環線路線圖（測試中，`loop.html`）
+
+一條路線畫成一圈，去程、返程同時看得到。只有環線本身（`LoopMap.tsx`、計算在 `loop.ts`）是新的，其餘都用既有元件：
+
+| 畫面上的東西 | 用的元件 |
+|---|---|
+| 三條路線的切換 | DirectionSegmentedControl，選取塊跟著 Embla 的滑動進度走 |
+| 站點 | StationListWithProgress 的 StopDot；站距窄時縮成 14px（Figma StationDot） |
+| 車 | StopGlow 放大到 24px，裡面放公車圖示 |
+| 狀態 | ArrivalSlot（停靠中／進站中／將進站），文字與顏色規則不變 |
+| 一列 | 列高 58、numo-divider，同 Figma StationRow；列距由 80 縮成 64，九站的 2 路才能一個畫面看完 |
+
+- 綠 1 線：車剛走過的路，連回離開的站。綠 2 線：車接下來要走的路，畫到這個方向的終點；停在折返站時改往返程長出去。
+- 去程、返程的同名站共用一列，站名下方寫車往哪裡開。兩個方向都有車時，顯示比較急的那一個。
+- 返程的車占用行政大樓的膠囊時，發車時間改寫在站名下方，不會看不到。
 
 ## 標誌
 

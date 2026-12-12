@@ -3,14 +3,13 @@
 //   首頁（站點路線圖）→ #route-1／2／3（路線頁）→ #info（班表與規定）
 //   舊網址：#routes、#stations 回首頁；#ride 到班表與規定的乘車規定；#route-2-WK 到 2 路
 // 第一次打開先顯示介紹（Onboarding）。
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BUS_DATA } from "./data";
-import { compute, fmt, liveWindow, taipeiClock } from "./logic";
-import { mockLive, useLive, type Live } from "./live";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { fmt } from "./logic";
 import { ROUTE_NOS, soonestRoute } from "./components/bus/model";
 import { readStore, writeStore } from "./lib/storage";
-import { NO_VEHICLES, buildVehicles, withParked } from "./components/bus/vehicles";
-import { TestPanel, type Override } from "./TestPanel";
+import { NO_VEHICLES } from "./components/bus/vehicles";
+import { TestPanel } from "./TestPanel";
+import { useBuses, type Override } from "./useBuses";
 import { BusRouteRealtime } from "./screens/BusRouteRealtime";
 import { Onboarding } from "./screens/Onboarding";
 import { hasSeenOnboarding, markOnboardingSeen, setGeoPref } from "./geo";
@@ -25,29 +24,6 @@ const TEST_AT = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).
 const INITIAL_OVERRIDE: Override = TEST_AT
   ? { on: true, mins: Number(TEST_AT[1]) * 60 + Number(TEST_AT[2]), weekend: new URLSearchParams(location.search).get("day") === "weekend" }
   : { on: false, mins: 720, weekend: false };
-
-function useNow(override: Override) {
-  const [tick, setTick] = useState(() => Date.now());
-  // 對齊整分更新（「幾分後」和手機時鐘同一刻換），回到前景時立刻對時
-  useEffect(() => {
-    let id: ReturnType<typeof setTimeout>;
-    const sync = () => {
-      clearTimeout(id);
-      const t = Date.now();
-      setTick(t);
-      id = setTimeout(sync, 60_000 - (t % 60_000) + 20);
-    };
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      clearTimeout(id);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, []);
-  if (override.on) return { now: override.mins, isWeekend: override.weekend };
-  const { mins, isWeekend } = taipeiClock(tick);
-  return { now: mins, isWeekend };
-}
 
 /** 寬螢幕右欄：這次瀏覽選過的路線 */
 const ROUTE_KEY = "sbp.route";
@@ -86,7 +62,7 @@ function useHash() {
 
 export default function App() {
   const [override, setOverride] = useState<Override>(INITIAL_OVERRIDE);
-  const { now, isWeekend } = useNow(override);
+  const { now, isWeekend, computed, live, vehicles } = useBuses(override);
   const { hash, back } = useHash();
   const wide = useWide();
   const [infoMode, setInfoMode] = useState<Mode | null>(null);
@@ -102,17 +78,6 @@ export default function App() {
       history.replaceState(history.state, "", u);
     }
   };
-
-  const routes = isWeekend ? BUS_DATA.weekend : BUS_DATA.weekday;
-  const computed = useMemo(() => routes.map((r) => ({ r, c: compute(r, isWeekend, now) })), [routes, isWeekend, now]);
-  // 只在抓取時段（liveWindow：首班前到末班後一段時間）抓即時動態（班表收班後，最後一趟還在路上）；測試模式改用模擬位置，因為真實資料對不上測試時間
-  const onRoad = useMemo(() => routes.filter((r) => liveWindow(r, now)), [routes, now]);
-  const real = useLive(onRoad.length > 0 && !override.on);
-  const live = useMemo<Live>(() => (override.on ? { status: "ok", buses: mockLive(onRoad, now) } : real), [override.on, onRoad, now, real]);
-  // 有班表的路線在發車前 3 分鐘內，預設車已停在行政大樓（去程第一站）；即時資料已有車停在那裡就不重複加
-  const buses = useMemo(() => withParked(computed, live.buses), [computed, live]);
-  // 車輛位置只在這裡算一次（vehicles.ts）：首頁路線圖、路線摘要、路線頁、方向切換器都讀這一份，不再各算各的
-  const vehicles = useMemo(() => buildVehicles(routes, buses), [routes, buses]);
 
   const today: Mode = isWeekend ? "weekend" : "weekday";
 
