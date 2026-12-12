@@ -15,20 +15,20 @@ const GLOW = 16; // 綠點直徑，蓋滿 14px 的站點
 const DOCK = 12; // 離站中心多近開始算「停好」（px）
 
 /** 綠點：純 CSS，以圓心對稱；脈動是一圈細環，全站同一拍 */
-export function StopGlow({ className, ring }: { className?: string; ring?: Ref<HTMLSpanElement> }) {
+export function StopGlow({ className, ring, size = GLOW, children }: { className?: string; ring?: Ref<HTMLSpanElement>; size?: number; children?: ReactNode }) {
   const [timing] = useState(() => loopTiming(PULSE));
   return (
-    <span className={cn("relative block", className)} style={{ width: GLOW, height: GLOW }}>
+    <span className={cn("relative block", className)} style={{ width: size, height: size }}>
       <span ref={ring} className="absolute inset-0">
         <span className="stop-ring absolute inset-0 rounded-full" style={timing} />
       </span>
-      <span className="stop-core absolute inset-0 rounded-full" />
+      <span className="stop-core absolute inset-0 grid place-items-center rounded-full">{children}</span>
     </span>
   );
 }
 
 /** 依每次的資料回傳帶固定 key 的車；離開的車多留一下把離場演完 */
-function useCars(spots: BusSpot[], last: number, known: boolean): Car[] {
+export function useCars(spots: BusSpot[], last: number, known: boolean): Car[] {
   const seq = useRef(0);
   const prev = useRef<{ cars: Car[]; known: boolean } | null>(null);
   const sig = spots.map((s) => `${s.id}:${s.at}${s.onStop ? "s" : "m"}${s.f ?? ""}`).join(",");
@@ -85,24 +85,71 @@ export function Cars({ spots, ys, gap, known, tag }: CarsProps) {
   });
 }
 
-/** React 只在資料改變時換目標，每一格由時鐘直接寫 style */
+type Pose<K extends string> = Record<K, number>;
+
+/**
+ * 一台車的動畫：React 只在資料改變時換目標，每一格由時鐘算出新的值交給 paint 直接寫 style。
+ * 直線軸（RailCar）和環線（LoopMap.tsx）共用，差別只在 paint 怎麼把值畫出來。
+ * speed：各個值的彈簧快慢；moved 表示這次換了路段（離站、進站、離場），同一段路上的新 GPS 是 false。
+ * settle：換目標前調整目前的值（環線繞完一圈時把長度接回起點）。
+ */
+export function useMotion<K extends string>({ origin, to, leg, speed, paint, settle }: {
+  origin: Pose<K>;
+  to: Pose<K>;
+  leg: string;
+  speed: (k: K, moved: boolean) => number;
+  paint: (v: Pose<K>) => void;
+  settle?: (v: Pose<K>) => Pose<K>;
+}) {
+  const keys = Object.keys(to) as K[];
+  const map = <T,>(f: (k: K) => T) => Object.fromEntries(keys.map((k) => [k, f(k)])) as Record<K, T>;
+  // 目前畫面的值（位置＋速度）；只在第一次用 origin
+  const cur = useRef<{ v: Record<K, Spring>; leg: string }>({ v: map((k) => ({ x: origin[k], v: 0 })), leg: "" });
+  const draw = () => paint(map((k) => cur.current.v[k].x));
+  useLayoutEffect(() => {
+    const moved = cur.current.leg !== leg;
+    cur.current.leg = leg;
+    if (settle) {
+      const x = settle(map((k) => cur.current.v[k].x));
+      cur.current.v = map((k) => ({ x: x[k], v: cur.current.v[k].v }));
+    }
+    const land = () => {
+      cur.current.v = map((k) => ({ x: to[k], v: 0 }));
+      draw();
+      return false;
+    };
+    if (prefersReducedMotion()) return void land();
+    draw();
+    let last = performance.now();
+    return onFrame((now) => {
+      const dt = frameTime(now - last);
+      last = Math.max(last, now);
+      const n = map((k) => step(cur.current.v[k], to[k], speed(k, moved), dt));
+      cur.current.v = n;
+      if (keys.every((k) => atRest(n[k], to[k], k === "a" ? 0.005 : 0.1))) return land();
+      draw();
+      return true;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...keys.map((k) => to[k]), leg]);
+  // 台數、標籤剛掛上來的那一格就要在對的位置
+  useLayoutEffect(draw);
+}
+
+/** 直線軸上的一台車 */
 function RailCar({ car, ys, gap, badge, tag }: { car: Car; ys: number[]; gap: number; badge: number; tag: ReactNode }) {
   const line = useRef<HTMLSpanElement>(null);
   const dot = useRef<HTMLSpanElement>(null);
   const ring = useRef<HTMLSpanElement>(null);
   const tagEl = useRef<HTMLSpanElement>(null);
   const badgeEl = useRef<HTMLSpanElement>(null);
-  const origin = carOrigin(car, ys, gap);
-  // 目前畫面的值（位置＋速度）；只在第一次用 origin
-  const cur = useRef<{ head: Spring; tail: Spring; a: Spring; leg: string }>({ head: { x: origin.head, v: 0 }, tail: { x: origin.tail, v: 0 }, a: { x: origin.a, v: 0 }, leg: "" });
   // 標籤收回去時內容還在，不會先變空白
   const lastTag = useRef<ReactNode>(null);
   if (tag) lastTag.current = tag;
 
-  const paint = () => {
-    const a = clamp01(cur.current.a.x);
-    const head = cur.current.head.x;
-    const tail = Math.min(cur.current.tail.x, head);
+  const paint = ({ head, tail: t, a: presence }: Pose<"head" | "tail" | "a">) => {
+    const a = clamp01(presence);
+    const tail = Math.min(t, head);
     const dock = clamp01(1 - Math.min(...ys.map((y) => Math.abs(head - y))) / DOCK);
     if (line.current) {
       line.current.style.transform = `translate(-50%, ${tail}px)`;
@@ -122,34 +169,14 @@ function RailCar({ car, ys, gap, badge, tag }: { car: Car; ys: number[]; gap: nu
     }
   };
 
-  const to = carTarget(car, ys, gap);
-  const leg = `${car.at}${car.onStop}${car.exit ?? ""}`;
-  useLayoutEffect(() => {
+  useMotion({
+    origin: carOrigin(car, ys, gap),
+    to: carTarget(car, ys, gap),
+    leg: `${car.at}${car.onStop}${car.exit ?? ""}`,
     // 同一段路上的新 GPS 慢慢滑；離站、進站、離場馬上動
-    const speed = cur.current.leg === leg && !car.onStop ? GLIDE : MOVE;
-    cur.current.leg = leg;
-    const land = () => {
-      cur.current = { head: { x: to.head, v: 0 }, tail: { x: to.tail, v: 0 }, a: { x: to.a, v: 0 }, leg };
-      paint();
-      return false;
-    };
-    if (prefersReducedMotion()) return void land();
-    paint();
-    let last = performance.now();
-    return onFrame((now) => {
-      const dt = frameTime(now - last);
-      last = Math.max(last, now);
-      const c = cur.current;
-      const n = { head: step(c.head, to.head, speed, dt), tail: step(c.tail, to.tail, TRAIL, dt), a: step(c.a, to.a, car.exit === "end" ? DEPART : PRESENCE, dt), leg };
-      cur.current = n;
-      if (atRest(n.head, to.head, 0.1) && atRest(n.tail, to.tail, 0.1) && atRest(n.a, to.a, 0.005)) return land();
-      paint();
-      return true;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [to.head, to.tail, to.a, leg]);
-  // 台數、標籤剛掛上來的那一格就要在對的位置
-  useLayoutEffect(paint);
+    speed: (k, moved) => (k === "head" ? (moved || car.onStop ? MOVE : GLIDE) : k === "tail" ? TRAIL : car.exit === "end" ? DEPART : PRESENCE),
+    paint,
+  });
 
   return (
     <>

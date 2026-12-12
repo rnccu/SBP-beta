@@ -1,9 +1,12 @@
 // Figma directionSegmentedControl（1:1702）：內凹軌道上浮起一顆選中的按鈕
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, FADE, SLIDE, SLIDE_EASE } from "./motion";
 
 type Option<T extends string> = { value: T; label: string };
+
+/** 選取塊停在第 i 格的位移；i 可以是小數（跟著手指滑到一半） */
+export const thumbAt = (i: number) => `translateX(calc((100% - 8px) * ${i}))`;
 
 export function DirectionSegmentedControl<T extends string>({
   options,
@@ -12,7 +15,9 @@ export function DirectionSegmentedControl<T extends string>({
   label,
   marker,
   busy,
+  busyText = "這個方向有車",
   instant,
+  thumbRef,
 }: {
   options: Option<T>[];
   value: T;
@@ -24,6 +29,10 @@ export function DirectionSegmentedControl<T extends string>({
   busy?: Partial<Record<T, boolean>>;
   /** 不是使用者換的：選取塊直接到位 */
   instant?: boolean;
+  /** 小綠點的旁白說法 */
+  busyText?: string;
+  /** 選取塊改由外面逐格移動（滑動換頁時跟著手指，用 thumbAt 寫 transform）；這裡就不再自己滑 */
+  thumbRef?: Ref<HTMLSpanElement>;
 }) {
   // 單選群組的鍵盤操作：Tab 只停在選中的那一個，方向鍵換選項（選取跟著焦點走）
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -38,12 +47,13 @@ export function DirectionSegmentedControl<T extends string>({
     <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="relative flex h-9 items-center rounded-full bg-surface px-2 py-1 shadow-segment-track">
       {/* 選取塊只有一個，換選項時滑過去（寬度 = 一格＋左右各 4px） */}
       <span
+        ref={thumbRef}
         aria-hidden="true"
         className="absolute inset-y-1 left-1 rounded-full border border-white bg-surface shadow-segment transition-transform motion-reduce:transition-none"
         style={{
           width: `calc((100% - 16px) / ${options.length} + 8px)`,
-          transform: `translateX(calc((100% - 8px) * ${options.findIndex((o) => o.value === value)}))`,
-          transitionDuration: `${instant ? 0 : SLIDE}ms`,
+          ...(!thumbRef && { transform: thumbAt(options.findIndex((o) => o.value === value)) }),
+          transitionDuration: `${instant || thumbRef ? 0 : SLIDE}ms`,
           transitionTimingFunction: SLIDE_EASE,
         }}
       />
@@ -73,7 +83,7 @@ export function DirectionSegmentedControl<T extends string>({
                 // 車從這個方向的終點開出去之後，另一個方向的點才亮
                 style={{ opacity: dot ? 1 : 0, transform: `scale(${dot ? 1 : 0})`, transitionDuration: `${FADE}ms`, transitionDelay: `${dot ? EXIT_MS / 2 : 0}ms` }}
               />
-              {dot && <span className="sr-only">（這個方向有車）</span>}
+              {dot && <span className="sr-only">（{busyText}）</span>}
             </span>
           </button>
         );

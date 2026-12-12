@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && ENTRY=admin.html vite build",
+    "build": "vite build && ENTRY=admin.html vite build && ENTRY=loop.html vite build",
     "preview": "vite preview",
     "typecheck": "tsc",
     "lint": "oxlint --deny-warnings src",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "embla-carousel-react": "^8.6.0",
     "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

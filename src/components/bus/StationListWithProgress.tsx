@@ -2,7 +2,7 @@
 //
 // 版面照 Figma：每列 58px、列間 10px＋2px 分隔線＋10px，所以相鄰兩站中心相距 80px。
 // Figma 的 busRouteProgress 是固定 4 站的 SVG；本專案各路線站數不同，改用同樣的內凹陰影以 CSS 逐站組出。
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Cars } from "./BusMarker";
 import { ArrivalSlot, type Arrival } from "./ArrivalStatus";
@@ -10,7 +10,7 @@ import { BusTypeIndicator } from "./BusTypeIndicator";
 import { FADE, MARK_DELAY } from "./motion";
 import { MARK_TEXT, marksOf, type BusSpot, type Mark } from "./realtime";
 
-const ROW = 58; // 一列的高度
+export const ROW = 58; // 一列的高度
 const CENTER = ROW / 2; // 站點中心
 const STEP_GAP = 22; // 列間：10 + 分隔線 2 + 10
 const STEP = ROW + STEP_GAP; // 相鄰兩站中心的距離
@@ -33,7 +33,7 @@ type Props = {
   label: string;
 };
 
-const ARRIVAL = { stop: "active", arriving: "arriving", soon: "pale" } as const satisfies Record<Mark, Arrival["tone"]>;
+export const ARRIVAL = { stop: "active", arriving: "arriving", soon: "pale" } as const satisfies Record<Mark, Arrival["tone"]>;
 
 /** 整張清單的高度（含內距）：換方向時卡片高度要跟著變 */
 export const listHeight = (n: number) => PAD.top + PAD.bottom + n * ROW + (n - 1) * STEP_GAP;
@@ -60,7 +60,7 @@ export function StationListWithProgress({ stops, spots, known, departure, firstS
         return (
           <li key={`${i}-${name}`} className="relative flex gap-2.5">
             <div aria-hidden="true" className="relative w-[63px] shrink-0">
-              <StopDot mark={mark} />
+              <StopDot mark={mark} className="absolute z-[1]" style={{ left: RAIL_X - 8, top: CENTER - 10 }} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1 py-1 ps-2" style={{ height: ROW }}>
@@ -86,15 +86,16 @@ export function StationListWithProgress({ stops, spots, known, departure, firstS
 }
 
 /** Figma realtimeBusState：站點的內凹圓點；車正開往這一站時亮綠 2（和首頁路線圖一致） */
-function StopDot({ mark }: { mark?: Mark }) {
+export function StopDot({ mark, className, style }: { mark?: Mark; className?: string; style?: CSSProperties }) {
   const on = mark === "arriving";
   return (
     <span
       className={cn(
-        "absolute z-[1] size-5 rounded-full transition-[background-color,box-shadow]",
+        "size-5 rounded-full transition-[background-color,box-shadow]",
         on ? "bg-primary-light shadow-[0_0_8px_var(--color-primary-light)]" : "bg-surface shadow-dimple",
+        className,
       )}
-      style={{ left: RAIL_X - 8, top: CENTER - 10, transitionDuration: `${FADE}ms`, transitionDelay: `${on ? MARK_DELAY.arriving : mark === "stop" ? MARK_DELAY.stop : 0}ms` }}
+      style={{ ...style, transitionDuration: `${FADE}ms`, transitionDelay: `${on ? MARK_DELAY.arriving : mark === "stop" ? MARK_DELAY.stop : 0}ms` }}
     />
   );
 }
